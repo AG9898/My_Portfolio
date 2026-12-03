@@ -113,8 +113,8 @@
       "name": "BFR: Browser Revival of the Mobile RPG Brave Frontier",
       "url": "https://rebornbf.com",
       "highlights": [
-        "Built solo in a month as a free fan project; in its first 10 days it reached 10,800+ player accounts, ~1.6M requests a day, and a 1,370-member Discord community I run.",
-        "Rebuilt the menus as static CDN-served pages mid-launch, cutting server calls 88%; every battle is replayed on the server before rewards are granted (Next.js, Supabase, Cloudflare)."
+        "Built solo in a month as a free fan project and still growing: 10,800 player accounts in its first 10 days, 22,000+ registered players and 340+ guilds since, plus a Discord community I run.",
+        "Players have fought 1.7M+ battles, each replayed on the server before rewards are granted; rebuilt the menus as static CDN-served pages mid-launch, cutting server calls 88% (Next.js, Supabase, Cloudflare)."
       ],
       "keywords": [
         "Next.js",
