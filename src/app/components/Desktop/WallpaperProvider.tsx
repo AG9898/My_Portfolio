@@ -26,6 +26,8 @@ export type GradientDotsSettings = {
 };
 
 interface WallpaperContextValue {
+  /** The wallpaper the page's colours were tuned against, unchanged. */
+  isDefault: boolean;
   wallpaper: WallpaperType;
   setWallpaper: (wallpaper: WallpaperType) => void;
   tahoeDawnSettings: TahoeDawnSettings;
@@ -60,6 +62,7 @@ const DEFAULT_GRADIENT_DOTS_SETTINGS: GradientDotsSettings = {
 };
 
 const WallpaperContext = createContext<WallpaperContextValue>({
+  isDefault: true,
   wallpaper: "flow-field",
   setWallpaper: () => {},
   tahoeDawnSettings: DEFAULT_TAHOE_DAWN_SETTINGS,
@@ -90,6 +93,8 @@ export function WallpaperProvider({ children }: { children: ReactNode }) {
   return (
     <WallpaperContext.Provider
       value={{
+        isDefault:
+          wallpaper === "tahoe-dawn" && tahoeDawnSettings === DEFAULT_TAHOE_DAWN_SETTINGS,
         wallpaper,
         setWallpaper,
         tahoeDawnSettings,

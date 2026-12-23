@@ -23,7 +23,7 @@ import {
 import { flushSync } from "react-dom";
 import { Rnd } from "react-rnd";
 import { useWindowManager } from "./WindowManagerProvider";
-import { AppId } from "../appMetadata";
+import { COMPANIONS, isCompanion, type WindowId } from "../appMetadata";
 import { WindowChrome } from "../Window/WindowChrome";
 import { SnapState } from "./windowReducer";
 import { DOCK_HEIGHT, MENU_BAR_HEIGHT } from "./windowGeometry";
@@ -34,6 +34,8 @@ import ContactPage from "../../contact/page";
 import CvPage from "../../cv/page";
 import GlassAtlasPage from "../../glass-atlas/page";
 import WeatherPage from "../../weather/page";
+import WaypointPage from "../../waypoint/page";
+import WaypointPhoneWindow from "../../waypoint/WaypointPhoneWindow";
 import PigeonCoopPage from "../../pigeoncoop/page";
 import BuddyPage from "../../buddy/page";
 import BfrPage from "../../bfr/page";
@@ -50,8 +52,8 @@ const WINDOW_Z_BASE = 20;
 type WindowExitMode = "close" | "minimize";
 
 type WindowPresenceCustom = {
-  id: AppId;
-  exitModes: Partial<Record<AppId, WindowExitMode>>;
+  id: WindowId;
+  exitModes: Partial<Record<WindowId, WindowExitMode>>;
   iconProjection: WindowIconProjection | null;
   reduceMotion: boolean;
 };
@@ -76,7 +78,7 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function queryAnimationTarget(id: AppId) {
+function queryAnimationTarget(id: WindowId) {
   if (typeof document === "undefined") return null;
 
   return (
@@ -90,7 +92,7 @@ function queryAnimationTarget(id: AppId) {
 }
 
 function getIconProjection(
-  id: AppId,
+  id: WindowId,
   windowRect: ViewportRect
 ): WindowIconProjection | null {
   const target = queryAnimationTarget(id);
@@ -117,13 +119,37 @@ function getIconProjection(
   };
 }
 
+function getMinimizedTarget(iconProjection: WindowIconProjection | null) {
+  if (iconProjection) {
+    return {
+      opacity: [1, 0.98, 0],
+      x: [0, iconProjection.x * 0.36, iconProjection.x],
+      y: [0, iconProjection.y * 0.64, iconProjection.y],
+      scaleX: [1, 0.68, iconProjection.scaleX],
+      scaleY: [1, 0.88, iconProjection.scaleY],
+      skewX: [0, iconProjection.skewX, 0],
+      transformOrigin: iconProjection.transformOrigin,
+      filter: ["blur(0px)", "blur(0px)", "blur(1px)"],
+      transition: genieMinimizeTransition,
+    };
+  }
+
+  return {
+    opacity: 0,
+    scale: 0.82,
+    y: 72,
+    transition: windowExitTransition,
+  };
+}
+
 const windowVariants: Variants = {
-  initial: ({ iconProjection, reduceMotion }: WindowPresenceCustom) => {
+  initial: ({ id, iconProjection, reduceMotion }: WindowPresenceCustom) => {
     if (reduceMotion) {
       return { opacity: 0 };
     }
 
-    if (iconProjection) {
+    // A companion opens from its app's window. Only its minimizing uses the Dock.
+    if (iconProjection && !isCompanion(id)) {
       return {
         opacity: 0,
         x: iconProjection.x,
@@ -151,33 +177,17 @@ const windowVariants: Variants = {
           skewX: 0,
           filter: "blur(0px)",
         },
+  /** A companion stays mounted while minimized, so what runs in it carries on. */
+  minimized: ({ iconProjection, reduceMotion }: WindowPresenceCustom) =>
+    reduceMotion
+      ? { opacity: 0, transition: windowExitTransition }
+      : getMinimizedTarget(iconProjection),
   exit: ({ id, exitModes, iconProjection, reduceMotion }: WindowPresenceCustom) => {
     if (reduceMotion) {
       return { opacity: 0, transition: windowExitTransition };
     }
 
-    if (exitModes[id] === "minimize") {
-      if (iconProjection) {
-        return {
-          opacity: [1, 0.98, 0],
-          x: [0, iconProjection.x * 0.36, iconProjection.x],
-          y: [0, iconProjection.y * 0.64, iconProjection.y],
-          scaleX: [1, 0.68, iconProjection.scaleX],
-          scaleY: [1, 0.88, iconProjection.scaleY],
-          skewX: [0, iconProjection.skewX, 0],
-          transformOrigin: iconProjection.transformOrigin,
-          filter: ["blur(0px)", "blur(0px)", "blur(1px)"],
-          transition: genieMinimizeTransition,
-        };
-      }
-
-      return {
-        opacity: 0,
-        scale: 0.82,
-        y: 72,
-        transition: windowExitTransition,
-      };
-    }
+    if (exitModes[id] === "minimize") return getMinimizedTarget(iconProjection);
 
     return {
       opacity: 0,
@@ -211,7 +221,7 @@ const genieMinimizeTransition = {
 // ---------------------------------------------------------------------------
 
 interface AppWindowProps {
-  id: AppId;
+  id: WindowId;
   title: string;
   x: number;
   y: number;
@@ -220,7 +230,8 @@ interface AppWindowProps {
   zIndex: number;
   isFocused: boolean;
   isMaximized: boolean;
-  exitModes: Partial<Record<AppId, WindowExitMode>>;
+  isMinimized: boolean;
+  exitModes: Partial<Record<WindowId, WindowExitMode>>;
   reduceMotion: boolean;
   contentKey: string;
   snapped: SnapState;
@@ -246,6 +257,7 @@ function AppWindow({
   zIndex,
   isFocused,
   isMaximized,
+  isMinimized,
   exitModes,
   reduceMotion,
   contentKey,
@@ -283,7 +295,7 @@ function AppWindow({
       custom={motionCustom}
       variants={windowVariants}
       initial="initial"
-      animate="animate"
+      animate={isMinimized ? "minimized" : "animate"}
       exit="exit"
       transition={windowTransition}
       style={{
@@ -298,8 +310,9 @@ function AppWindow({
       }}
       onMouseDown={onFocus}
       role="dialog"
-      aria-modal="true"
       aria-label={title}
+      // React 18 has no `inert` prop, and passes the attribute through as text.
+      {...(isMinimized ? { inert: "" as unknown as boolean } : {})}
     >
       {/* Window chrome — traffic lights + title */}
       <WindowChrome
@@ -341,7 +354,10 @@ function AppWindow({
     </motion.div>
   );
 
-  if (isMaximized) {
+  // Changing wrapper would start a companion's contents again.
+  const keepsWrapper = isCompanion(id);
+
+  if (isMaximized && !keepsWrapper) {
     // Maximized: bypass react-rnd; fill desktop area between menu bar and dock.
     return (
       <div
@@ -366,9 +382,18 @@ function AppWindow({
     <Rnd
       data-app-window={id}
       className="app-window-rnd"
-      position={{ x, y }}
-      size={{ width, height }}
-      style={{ zIndex: WINDOW_Z_BASE + zIndex, pointerEvents: "all", willChange: "transform" }}
+      position={isMaximized ? { x: 0, y: MENU_BAR_HEIGHT } : { x, y }}
+      size={
+        isMaximized
+          ? { width: "100%", height: `calc(100% - ${MENU_BAR_HEIGHT + DOCK_HEIGHT}px)` }
+          : { width, height }
+      }
+      disableDragging={isMaximized}
+      style={{
+        zIndex: WINDOW_Z_BASE + zIndex,
+        pointerEvents: isMinimized ? "none" : "all",
+        willChange: "transform",
+      }}
       minWidth={320}
       minHeight={200}
       bounds="parent"
@@ -388,16 +413,7 @@ function AppWindow({
         )
       }
       onMouseDown={onFocus}
-      enableResizing={{
-        top: true,
-        right: true,
-        bottom: true,
-        left: true,
-        topRight: true,
-        bottomRight: true,
-        bottomLeft: true,
-        topLeft: true,
-      }}
+      enableResizing={!isMaximized && !isMinimized}
     >
       {windowContent}
     </Rnd>
@@ -408,7 +424,7 @@ function AppWindow({
 // WindowRenderer
 // ---------------------------------------------------------------------------
 
-const WINDOW_CONTENT: Record<AppId, React.ComponentType> = {
+const WINDOW_CONTENT: Record<WindowId, React.ComponentType> = {
   home: HomePage,
   projects: ProjectsPage,
   about: AboutPage,
@@ -416,14 +432,16 @@ const WINDOW_CONTENT: Record<AppId, React.ComponentType> = {
   cv: CvPage,
   "glass-atlas": GlassAtlasPage,
   weather: WeatherPage,
+  waypoint: WaypointPage,
+  "waypoint-phone": WaypointPhoneWindow,
   pigeoncoop: PigeonCoopPage,
   buddy: BuddyPage,
   bfr: BfrPage,
   cloo: ClooPage,
 };
 
-/** Maps AppId to window title strings. */
-const WINDOW_TITLES: Record<AppId, string> = {
+/** The title bar of each window. */
+const WINDOW_TITLES: Record<WindowId, string> = {
   home: "Home — Aden Guo",
   projects: "Projects — Aden Guo",
   about: "About — Aden Guo",
@@ -431,6 +449,8 @@ const WINDOW_TITLES: Record<AppId, string> = {
   cv: "CV — Aden Guo",
   "glass-atlas": "Glass Atlas — Aden Guo",
   weather: "Weather & Wellness — Aden Guo",
+  waypoint: "Waypoint — Aden Guo",
+  "waypoint-phone": COMPANIONS["waypoint-phone"].title,
   pigeoncoop: "PigeonCoop — Aden Guo",
   buddy: "buddy — Aden Guo",
   bfr: "BFR — Aden Guo",
@@ -440,24 +460,24 @@ const WINDOW_TITLES: Record<AppId, string> = {
 export function WindowRenderer() {
   const { state, dispatch } = useWindowManager();
   const [exitModes, setExitModes] = useState<
-    Partial<Record<AppId, WindowExitMode>>
+    Partial<Record<WindowId, WindowExitMode>>
   >({});
   const reduceMotion = useReducedMotion() ?? false;
   // Track visible window IDs via ref so onExitComplete always has the current set.
-  const visibleIdsRef = useRef<Set<AppId>>(new Set());
+  const visibleIdsRef = useRef<Set<WindowId>>(new Set());
   visibleIdsRef.current = new Set(
     state.openWindows.filter((w) => !w.minimized).map((w) => w.id)
   );
 
   const handleFocus = useCallback(
-    (id: AppId) => {
+    (id: WindowId) => {
       dispatch({ type: "focus", payload: { id } });
     },
     [dispatch]
   );
 
   const handleClose = useCallback(
-    (id: AppId) => {
+    (id: WindowId) => {
       flushSync(() => {
         setExitModes((current) => ({ ...current, [id]: "close" }));
       });
@@ -467,7 +487,7 @@ export function WindowRenderer() {
   );
 
   const handleMinimize = useCallback(
-    (id: AppId) => {
+    (id: WindowId) => {
       flushSync(() => {
         setExitModes((current) => ({ ...current, [id]: "minimize" }));
       });
@@ -477,14 +497,14 @@ export function WindowRenderer() {
   );
 
   const handleMaximize = useCallback(
-    (id: AppId) => {
+    (id: WindowId) => {
       dispatch({ type: "maximize", payload: { id } });
     },
     [dispatch]
   );
 
   const handleRestore = useCallback(
-    (id: AppId) => {
+    (id: WindowId) => {
       setExitModes((current) => {
         const next = { ...current };
         delete next[id];
@@ -497,7 +517,7 @@ export function WindowRenderer() {
 
   /** Snap-left: fills the left half of the desktop area (below menu bar, above dock). */
   const handleSnapLeft = useCallback(
-    (id: AppId) => {
+    (id: WindowId) => {
       const desktopWidth = window.innerWidth;
       const desktopHeight = window.innerHeight - MENU_BAR_HEIGHT - DOCK_HEIGHT;
       dispatch({
@@ -510,7 +530,7 @@ export function WindowRenderer() {
 
   /** Snap-right: fills the right half of the desktop area (below menu bar, above dock). */
   const handleSnapRight = useCallback(
-    (id: AppId) => {
+    (id: WindowId) => {
       const desktopWidth = window.innerWidth;
       const desktopHeight = window.innerHeight - MENU_BAR_HEIGHT - DOCK_HEIGHT;
       dispatch({
@@ -522,14 +542,14 @@ export function WindowRenderer() {
   );
 
   const handleDragStop = useCallback(
-    (id: AppId, x: number, y: number) => {
+    (id: WindowId, x: number, y: number) => {
       dispatch({ type: "drag", payload: { id, x, y } });
     },
     [dispatch]
   );
 
   const handleResizeStop = useCallback(
-    (id: AppId, x: number, y: number, width: number, height: number) => {
+    (id: WindowId, x: number, y: number, width: number, height: number) => {
       dispatch({ type: "resize", payload: { id, x, y, width, height } });
     },
     [dispatch]
@@ -542,12 +562,12 @@ export function WindowRenderer() {
         const currentVisible = visibleIdsRef.current;
         setExitModes((current) =>
           Object.fromEntries(
-            Object.entries(current).filter(([id]) => currentVisible.has(id as AppId))
-          ) as Partial<Record<AppId, WindowExitMode>>
+            Object.entries(current).filter(([id]) => currentVisible.has(id as WindowId))
+          ) as Partial<Record<WindowId, WindowExitMode>>
         );
       }}
     >
-      {state.openWindows.filter((win) => !win.minimized).map((win) => {
+      {state.openWindows.filter((win) => !win.minimized || isCompanion(win.id)).map((win) => {
         const zIndex = state.zIndexMap[win.id] ?? 0;
         const isFocused = state.focusedId === win.id;
         const title = WINDOW_TITLES[win.id] ?? win.id;
@@ -565,6 +585,7 @@ export function WindowRenderer() {
             zIndex={zIndex}
             isFocused={isFocused}
             isMaximized={win.maximized}
+            isMinimized={win.minimized}
             exitModes={exitModes}
             reduceMotion={reduceMotion}
             contentKey={win.id}

@@ -1,9 +1,7 @@
 "use client";
 
 // ─── Dock ─────────────────────────────────────────────────────────────────────
-// Uses .glass-dock from globals.css.
-// Icon designs match the design handoff reference:
-//   reference/design draft/design_handoff_macos_desktop_shell/desktop.jsx
+// Uses .glass-dock from globals.css. Icon artwork comes from AppIcon.
 
 import {
   motion,
@@ -12,112 +10,19 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
-import Image from "next/image";
-import { useRef } from "react";
-import { APPS, type AppId } from "../appMetadata";
+import { useRef, type ReactNode } from "react";
+import AppIcon from "../AppIcon";
+import PhoneThumbnail from "@/app/waypoint/PhoneThumbnail";
+import {
+  APPS,
+  COMPANIONS,
+  COMPANION_IDS,
+  type AppId,
+  type CompanionId,
+  type WindowId,
+} from "../appMetadata";
 import { useWindowManager } from "../WindowManager/WindowManagerProvider";
 import { getCenteredWindowPositionForViewport } from "../WindowManager/windowGeometry";
-
-// ─── Individual dock icon SVGs ─────────────────────────────────────────────────
-
-function HomeIcon() {
-  return (
-    <svg viewBox="0 0 64 64" width="70%" height="70%" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#0a0a18" />
-      <path d="M14 32 L32 14 L50 32 V50 H38 V38 H26 V50 H14 Z" fill="#34C759" />
-    </svg>
-  );
-}
-
-function ProjectsIcon() {
-  return (
-    <svg viewBox="0 0 64 64" width="70%" height="70%" aria-hidden="true">
-      <defs>
-        <linearGradient id="dockFolderGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7CC2FF" />
-          <stop offset="100%" stopColor="#3A8DDB" />
-        </linearGradient>
-      </defs>
-      <path d="M4 18 H24 L30 24 H60 V52 Q60 56 56 56 H8 Q4 56 4 52 Z" fill="#2D6FB8" />
-      <path d="M4 26 H60 V52 Q60 56 56 56 H8 Q4 56 4 52 Z" fill="url(#dockFolderGrad)" />
-    </svg>
-  );
-}
-
-function AboutIcon() {
-  return (
-    <svg viewBox="0 0 64 64" width="70%" height="70%" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#FFEFB0" />
-      <rect x="0" y="0" width="64" height="14" rx="14" fill="#FFD86B" />
-      <rect x="0" y="7" width="64" height="7" fill="#FFD86B" />
-      <g stroke="#C9A24B" strokeWidth="1.5">
-        <line x1="10" y1="26" x2="54" y2="26" />
-        <line x1="10" y1="34" x2="54" y2="34" />
-        <line x1="10" y1="42" x2="44" y2="42" />
-        <line x1="10" y1="50" x2="50" y2="50" />
-      </g>
-    </svg>
-  );
-}
-
-function ContactIcon() {
-  return (
-    <svg viewBox="0 0 64 64" width="70%" height="70%" aria-hidden="true">
-      <defs>
-        <linearGradient id="dockMailGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7BC1FF" />
-          <stop offset="100%" stopColor="#0A84FF" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="14" fill="url(#dockMailGrad)" />
-      <rect x="10" y="18" width="44" height="28" rx="3" fill="white" />
-      <path d="M10 20 L32 36 L54 20" fill="none" stroke="#0A84FF" strokeWidth="2.5" />
-    </svg>
-  );
-}
-
-function CVIcon() {
-  return (
-    <svg viewBox="0 0 64 64" width="70%" height="70%" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#1c1c1e" />
-      <circle cx="28" cy="28" r="14" fill="none" stroke="#FF3B30" strokeWidth="4" />
-      <line x1="38" y1="38" x2="50" y2="50" stroke="#FF3B30" strokeWidth="4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ClooIcon() {
-  return (
-    <Image
-      src="/cloo/cloo-product.svg"
-      alt=""
-      width={64}
-      height={64}
-      unoptimized
-      aria-hidden="true"
-      className="h-[70%] w-[70%]"
-    />
-  );
-}
-
-function DockIconGlyph({ appId }: { appId: AppId }) {
-  switch (appId) {
-    case "home":
-      return <HomeIcon />;
-    case "projects":
-      return <ProjectsIcon />;
-    case "about":
-      return <AboutIcon />;
-    case "contact":
-      return <ContactIcon />;
-    case "cv":
-      return <CVIcon />;
-    case "cloo":
-      return <ClooIcon />;
-    default:
-      return null;
-  }
-}
 
 const DOCK_BASE_SIZE = 56;
 const DOCK_MAX_SIZE = 86;
@@ -136,14 +41,21 @@ function getFalloff(mouseX: number, centerX: number) {
   return Math.cos((1 - f) * Math.PI / 2);
 }
 
+/** What stands in the Dock for a companion window while it is minimized. */
+const THUMBNAILS: Record<CompanionId, ReactNode> = {
+  "waypoint-phone": <PhoneThumbnail />,
+};
+
 interface DockItemProps {
-  app: (typeof APPS)[number];
+  id: WindowId;
+  label: string;
+  icon: ReactNode;
   mouseX: MotionValue<number>;
   isOpen: boolean;
-  onClick: (appId: AppId) => void;
+  onClick: () => void;
 }
 
-function DockItem({ app, mouseX, isOpen, onClick }: DockItemProps) {
+function DockItem({ id, label, icon, mouseX, isOpen, onClick }: DockItemProps) {
   const itemRef = useRef<HTMLDivElement>(null);
 
   const sizeTransform = useTransform(mouseX, (latest) => {
@@ -185,10 +97,10 @@ function DockItem({ app, mouseX, isOpen, onClick }: DockItemProps) {
         style={{ opacity: tooltipOpacity, y }}
         aria-hidden="true"
       >
-        {app.label}
+        {label}
       </motion.span>
       <motion.button
-        data-window-animation-target={app.id}
+        data-window-animation-target={id}
         data-window-target-priority="dock"
         className="relative flex items-center justify-center rounded-[18px] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
         style={{
@@ -198,10 +110,10 @@ function DockItem({ app, mouseX, isOpen, onClick }: DockItemProps) {
           filter: "drop-shadow(0 6px 10px rgba(0,0,0,0.35))",
         }}
         transition={DOCK_SPRING}
-        aria-label={app.label}
-        onClick={() => onClick(app.id)}
+        aria-label={label}
+        onClick={onClick}
       >
-        <DockIconGlyph appId={app.id} />
+        {icon}
       </motion.button>
       <div
         className="mt-0.5 rounded-full bg-label-primary"
@@ -259,11 +171,40 @@ export default function Dock() {
           return (
             <DockItem
               key={app.id}
-              app={app}
+              id={app.id}
+              label={app.label}
+              // Any larger and the magnified icon covers its own tooltip
+              icon={<AppIcon app={app.id} size={60} className="h-[70%] w-[70%]" />}
               mouseX={mouseX}
               isOpen={isOpen}
-              onClick={handleAppClick}
+              onClick={() => handleAppClick(app.id)}
             />
+          );
+        })}
+        {/* A minimized second window waits at the end, past a line, as on a Mac. */}
+        {COMPANION_IDS.map((id) => {
+          const isMinimized = state.openWindows.some((w) => w.id === id && w.minimized);
+          return (
+            <div
+              key={id}
+              data-window-animation-target={isMinimized ? undefined : id}
+              data-window-target-priority="dock"
+              className={isMinimized ? "flex items-end gap-2" : "-ml-2 h-14 w-0"}
+            >
+              {isMinimized && (
+                <>
+                  <span aria-hidden="true" className="mb-1.5 h-12 w-px bg-[rgba(255,255,255,0.35)]" />
+                  <DockItem
+                    id={id}
+                    label={COMPANIONS[id].title}
+                    icon={THUMBNAILS[id]}
+                    mouseX={mouseX}
+                    isOpen={false}
+                    onClick={() => dispatch({ type: "restore", payload: { id } })}
+                  />
+                </>
+              )}
+            </div>
           );
         })}
       </nav>

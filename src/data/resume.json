@@ -113,8 +113,8 @@
       "name": "BFR: Browser Revival of the Mobile RPG Brave Frontier",
       "url": "https://rebornbf.com",
       "highlights": [
-        "Built solo in a month as a free fan project and still growing: 10,800 player accounts in its first 10 days, 22,000+ registered players and 340+ guilds since, plus a Discord community I run.",
-        "Players have fought 1.7M+ battles, each replayed on the server before rewards are granted; rebuilt the menus as static CDN-served pages mid-launch, cutting server calls 88% (Next.js, Supabase, Cloudflare)."
+        "Built solo in a month as a free fan project and still growing: 10,800 player accounts in its first 10 days, nearly 24,000 players and 340+ guilds since, plus a Discord community I run.",
+        "43M+ battles run, including automatic ones, with server replays before rewards are granted; cut server calls 88% mid-launch with static CDN-served menus, then moved hosting from Vercel to Cloudflare Workers to lower costs (Next.js, Supabase)."
       ],
       "keywords": [
         "Next.js",
@@ -123,7 +123,6 @@
         "Supabase",
         "PostgreSQL",
         "Cloudflare Workers",
-        "Vercel",
         "Game engine"
       ]
     },
@@ -131,8 +130,8 @@
       "name": "UBC Department of Psychology Research Platform",
       "url": "https://ubcpsych.com",
       "highlights": [
-        "Built solo as the official study platform for a UBC Psychology research lab; Yonsei University's Department of Psychology in Seoul now also runs an active study on it.",
-        "Handles live participant intake and sessions in Canada and South Korea; 180+ participants so far, with automatic scoring that supports both labs' research and publications (Next.js, FastAPI, Supabase)."
+        "Built solo as the official study platform for a UBC Psychology research lab; Yonsei University's Department of Psychology in Seoul now also runs an active misokinesia study on it.",
+        "Handles participant intake and sessions in Canada and South Korea: 180+ participants in the weather study and about 250 in the misokinesia study, with automatic scoring that supports research and publications; three labs now use it (Next.js, FastAPI, Supabase)."
       ],
       "keywords": [
         "Next.js",
@@ -145,11 +144,11 @@
       ]
     },
     {
-      "name": "PigeonCoop: Visual Workflow Builder for AI Coding Agents",
+      "name": "PigeonCoop: Game-Like Workspace for AI Coding Agents",
       "url": "https://github.com/AG9898/PigeonCoop",
       "highlights": [
-        "Desktop app for building, running, and replaying AI coding-agent workflows on a visual canvas, with human-review checkpoints.",
-        "Built in Rust and React; every run is recorded so it can be replayed step by step."
+        "In development: a workspace that makes running AI agents in parallel through large workflows feel like a video game; the workspace is still at the design and prototype stage.",
+        "Built the recorder behind it in Rust: an ordered history of agent work, with a command line and an MCP server."
       ],
       "keywords": [
         "Rust",
@@ -158,7 +157,7 @@
         "TypeScript",
         "SQLite",
         "Agent orchestration",
-        "Workflow engine",
+        "MCP server",
         "WebdriverIO"
       ]
     },

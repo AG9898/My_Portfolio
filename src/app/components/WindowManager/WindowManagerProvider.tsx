@@ -9,6 +9,7 @@ import React, {
   useEffect,
   useContext,
   useReducer,
+  useRef,
   ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -19,7 +20,8 @@ import {
   windowReducer,
 } from "./windowReducer";
 import { APPS } from "../appMetadata";
-import { getCenteredWindowPositionForViewport } from "./windowGeometry";
+import { useView } from "../View/viewState";
+import { getOpeningGeometry } from "./windowGeometry";
 
 // ---------------------------------------------------------------------------
 // Context type
@@ -52,30 +54,33 @@ export function WindowManagerProvider({ children }: WindowManagerProviderProps) 
   const [state, dispatch] = useReducer(windowReducer, initialWindowState);
   const pathname = usePathname();
   const router = useRouter();
-  const focusedWindow = state.openWindows.find(
-    (win) => win.id === state.focusedId
-  );
+  const view = useView();
+  const focusedRoute =
+    state.openWindows.find((win) => win.id === state.focusedId)?.route ?? null;
+  const lastFocusedRoute = useRef<string | null>(null);
 
+  // The address opens a window. The page view has an address of its own.
   useEffect(() => {
+    if (view !== "desktop") return;
     const app = APPS.find((candidate) => candidate.route === pathname);
     dispatch({
       type: "syncRoute",
       payload: {
         route: pathname,
-        defaultPosition: app
-          ? getCenteredWindowPositionForViewport(app.defaultSize)
-          : undefined,
+        defaultGeometry: app && getOpeningGeometry(app),
       },
     });
-  }, [pathname]);
+  }, [pathname, view]);
 
+  // Bringing a window forward changes the address. Only a change of window does:
+  // reacting to the address as well would undo Back.
   useEffect(() => {
-    if (!focusedWindow || focusedWindow.route === pathname) {
-      return;
-    }
-
-    router.push(focusedWindow.route, { scroll: false });
-  }, [focusedWindow, pathname, router]);
+    if (focusedRoute === lastFocusedRoute.current) return;
+    lastFocusedRoute.current = focusedRoute;
+    if (view !== "desktop" || !focusedRoute) return;
+    if (focusedRoute === window.location.pathname) return;
+    router.push(focusedRoute, { scroll: false });
+  }, [focusedRoute, view, router]);
 
   return (
     <WindowManagerContext.Provider value={{ state, dispatch }}>

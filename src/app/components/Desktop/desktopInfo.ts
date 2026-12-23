@@ -41,9 +41,21 @@ export const DESKTOP_INFO: Partial<Record<AppId, DesktopInfo>> = {
     where: "/Desktop/Projects",
     created: "Monday, 2 December 2024 at 4:20 PM",
     modified: "Today at 1:37 AM",
-    version: "Multi-tenant · UBC + Yonsei Psychology",
+    version: "Multi-tenant · three labs",
     comment:
       "100% chance of insights, scattered dashboards by afternoon. Bring an umbrella for the p-values.",
+  },
+  waypoint: {
+    name: "waypoint.trip",
+    kind: "Pocket Trip Planner",
+    size: "5 cities on one line",
+    bytes: "22 days, all of them made up",
+    where: "/Desktop",
+    created: "Somewhere over the Pacific",
+    modified: "Today, local time",
+    version: "Next.js 16 · Four themes",
+    comment:
+      "Please stand behind the yellow line. Changes colour when you change city. Your confirmation codes are not real, so please don't show them to a driver.",
   },
   pigeoncoop: {
     name: "pigeoncoop.app",

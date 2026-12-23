@@ -14,7 +14,7 @@ import { useTheme } from "next-themes";
 
 import { APPS, type AppId } from "../appMetadata";
 import { useWindowManager } from "../WindowManager/WindowManagerProvider";
-import { getCenteredWindowPositionForViewport } from "../WindowManager/windowGeometry";
+import { getOpeningGeometry } from "../WindowManager/windowGeometry";
 import {
   useWallpaper,
   type WallpaperType,
@@ -119,13 +119,14 @@ export default function DesktopSurface() {
   function openApp(id: AppId) {
     const app = APPS.find((a) => a.id === id);
     if (!app) return;
+    const { x, y, ...defaultSize } = getOpeningGeometry(app);
     dispatch({
       type: "open",
       payload: {
         id: app.id,
         route: app.route,
-        defaultSize: app.defaultSize,
-        defaultPosition: getCenteredWindowPositionForViewport(app.defaultSize),
+        defaultSize,
+        defaultPosition: { x, y },
       },
     });
   }

@@ -1,198 +1,225 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { ExternalLink, Folder, Grid3X3, List, Search } from "lucide-react";
-import { PROJECTS, type Category } from "./projectsData";
+import { ArrowUpRight, LayoutGrid, List, Search, X } from "lucide-react";
+import AppIcon from "@/app/components/AppIcon";
+import { useWindowSection } from "@/app/components/View/SiteNavigator";
+import { SectionMenu, SourceList } from "@/app/components/WindowContent/SectionNav";
+import { useOpenApp } from "@/app/components/WindowManager/useOpenApp";
+import { PROJECTS, type Category, type Project } from "./projectsData";
 
-const SIDEBAR_ITEMS: { label: string; category: Category | null }[] = [
-  { label: "Recents", category: null },
-  { label: "Frontend", category: "frontend" },
-  { label: "Agent Tools", category: "agent-tools" },
-  { label: "Client Work", category: "client-work" },
+type Shelf = Category | "all";
+type View = "icons" | "list";
+
+const SHELVES: { id: Shelf; label: string }[] = [
+  { id: "all", label: "All projects" },
+  { id: "frontend", label: "Frontend" },
+  { id: "agent-tools", label: "Agent Tools" },
+  { id: "client-work", label: "Client Work" },
 ];
 
-export default function Projects() {
-  const [selectedCategory, setSelectedCategory] = useState<Category | null>(
-    null,
+const VIEWS: { id: View; label: string; Icon: typeof List }[] = [
+  { id: "icons", label: "Show as icons", Icon: LayoutGrid },
+  { id: "list", label: "Show as a list", Icon: List },
+];
+
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+const onShelf = (shelf: Shelf) =>
+  shelf === "all" ? PROJECTS : PROJECTS.filter((project) => project.category === shelf);
+
+const shelvesWithCounts = SHELVES.map((shelf) => ({
+  ...shelf,
+  count: onShelf(shelf.id).length,
+}));
+
+function matches(project: Project, query: string) {
+  const text = [
+    project.name,
+    project.kind,
+    project.status,
+    project.summary,
+    project.description,
+    ...project.stack,
+  ]
+    .join(" ")
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}
+
+function ProjectLink({ project }: { project: Project }) {
+  if (!project.link) return null;
+  return (
+    <a
+      href={project.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${project.linkLabel}: ${project.name}, in a new tab`}
+      className={`inline-flex items-center gap-0.5 rounded-sm text-[13px] font-medium text-tint-ink hover:underline ${FOCUS}`}
+    >
+      {project.linkLabel}
+      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+    </a>
   );
+}
 
-  const filteredProjects =
-    selectedCategory === null
-      ? PROJECTS
-      : PROJECTS.filter((p) => p.category === selectedCategory);
+export default function Projects() {
+  const openApp = useOpenApp();
+  const [shelf, setShelf] = useState<Shelf>("all");
+  const [view, setView] = useState<View>("icons");
+  const [query, setQuery] = useState("");
 
-  function handleSidebarClick(category: Category | null) {
-    setSelectedCategory((prev) => (prev === category ? null : category));
+  function openShelf(next: Shelf) {
+    setShelf(next);
+    setQuery("");
   }
+  useWindowSection("projects", shelf, (section) => openShelf(section as Shelf));
+
+  const shown = onShelf(shelf).filter((project) => matches(project, query.trim()));
 
   return (
-    <div className="flex min-h-full bg-window text-label-primary">
-      <aside className="hidden w-52 shrink-0 border-r border-glass-edge bg-chrome/70 p-2 md:block">
-        <div className="px-2 pb-2 pt-1 text-[11px] font-medium uppercase text-label-secondary">
-          projects/
+    <div className="win-container relative flex h-full flex-col overflow-hidden bg-paper text-ink">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-rule bg-bar px-3">
+        <SectionMenu
+          label="Projects to show"
+          sections={SHELVES}
+          active={shelf}
+          onSelect={openShelf}
+          className="shrink-0 win-lg:hidden"
+        />
+        <div
+          role="group"
+          aria-label="View"
+          className="flex shrink-0 rounded-lg bg-[var(--color-control-hover)] p-0.5"
+        >
+          {VIEWS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-pressed={view === id}
+              onClick={() => setView(id)}
+              className={`flex h-6 w-8 items-center justify-center rounded-md ${FOCUS} ${
+                view === id
+                  ? "bg-paper text-ink shadow-[0_1px_3px_rgba(0,0,0,0.25)]"
+                  : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ))}
         </div>
-        <div className="space-y-1">
-          {SIDEBAR_ITEMS.map((item) => {
-            const count =
-              item.category === null
-                ? PROJECTS.length
-                : PROJECTS.filter((p) => p.category === item.category).length;
-            const isActive = selectedCategory === item.category;
-            return (
+        <label className="relative ml-auto flex w-full min-w-0 max-w-[220px] items-center">
+          <span className="sr-only">Search projects</span>
+          <Search
+            className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-ink-soft"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search"
+            className={`h-7 w-full min-w-0 rounded-md border border-rule bg-paper pl-7 pr-7 text-[13px] text-ink placeholder:text-ink-soft ${FOCUS}`}
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className={`absolute right-1 rounded p-1 text-ink-soft hover:text-ink ${FOCUS}`}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </label>
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        <SourceList
+          label="Projects to show"
+          sections={shelvesWithCounts}
+          active={shelf}
+          onSelect={openShelf}
+        />
+
+        <div className="relative min-w-0 flex-1 overflow-y-auto px-3 pb-6 pt-4 win-md:px-5">
+          <h1 className="sr-only">Projects</h1>
+          <p className="sr-only" aria-live="polite">
+            {shown.length} {shown.length === 1 ? "project" : "projects"}
+          </p>
+
+          {shown.length === 0 && (
+            <div className="px-4 py-16 text-center text-[14px]">
+              <p>Nothing here matches &ldquo;{query}&rdquo;.</p>
               <button
-                key={item.label}
                 type="button"
-                onClick={() => handleSidebarClick(item.category)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13px] text-left ${
-                  isActive
-                    ? "bg-accent text-label-primary"
-                    : "text-label-secondary hover:bg-[var(--color-control-hover)]"
-                }`}
+                onClick={() => openShelf("all")}
+                className={`mt-2 rounded-sm font-medium text-tint-ink underline underline-offset-[3px] ${FOCUS}`}
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Folder className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                <span
-                  className={`text-[11px] ${
-                    isActive ? "text-label-primary" : "text-label-secondary"
-                  }`}
-                >
-                  {count}
-                </span>
+                Show all projects
               </button>
-            );
-          })}
-        </div>
-      </aside>
-
-      <main className="flex min-w-0 flex-1 flex-col">
-        <div className="glass-chrome flex h-10 shrink-0 items-center gap-2 border-b border-glass-edge px-3">
-          <div className="flex h-7 rounded-md border border-glass-edge bg-window p-0.5">
-            <button
-              type="button"
-              className="flex h-6 w-7 items-center justify-center rounded bg-accent text-label-primary"
-              aria-label="Grid view"
-            >
-              <Grid3X3 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="flex h-6 w-7 items-center justify-center rounded text-label-secondary hover:bg-[var(--color-control-hover)]"
-              aria-label="List view"
-            >
-              <List className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="ml-auto flex h-7 w-full max-w-56 items-center gap-2 rounded-md border border-glass-edge bg-window px-2 text-[12px] text-label-secondary">
-            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">Search Projects</span>
-          </div>
-        </div>
-
-        <section className="min-h-0 flex-1 overflow-auto p-4 sm:p-5">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[13px] text-label-secondary">
-                Finder / projects/
-              </p>
-              <h1 className="mt-1 text-[22px] font-semibold">Projects</h1>
             </div>
-            <p className="hidden text-[12px] text-label-secondary sm:block">
-              {filteredProjects.length} items
-            </p>
-          </div>
+          )}
 
-          <div className="grid gap-3 lg:grid-cols-2">
-            {filteredProjects.map((project) => (
-              <article
-                key={project.name}
-                className="rounded-lg border border-glass-edge bg-chrome p-4"
-              >
-                <div className="flex items-start gap-3">
-                  {project.thumbnail ? (
-                    <div className="relative h-12 w-12 shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                      <Image
-                        src={project.thumbnail.src}
-                        alt={project.thumbnail.alt}
-                        fill
-                        sizes="48px"
-                        className="object-contain"
-                      />
-                    </div>
-                  ) : (
-                    <div className="flex h-11 w-12 shrink-0 items-end rounded-md border border-glass-edge bg-accent/80 px-1 pb-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
-                      <div className="h-7 w-full rounded-sm bg-accent" />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h2 className="truncate text-[15px] font-semibold">
-                          {project.name}
-                        </h2>
-                        <p className="truncate text-[12px] text-label-secondary">
-                          {project.kind} - {project.status}
-                        </p>
-                      </div>
-                      {project.link && (
-                        <a
-                          href={project.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Open ${project.name} in a new tab`}
-                          className="mt-0.5 shrink-0 text-label-secondary transition-colors hover:text-label-primary"
-                        >
-                          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-                    <p className="mt-3 text-[13px] leading-6 text-label-primary">
-                      {project.description}
-                    </p>
-                  </div>
-                </div>
-
-                <dl className="mt-4 grid gap-2 text-[12px] text-label-secondary">
-                  <div className="flex gap-2">
-                    <dt className="w-12 shrink-0 text-label-primary">Path</dt>
-                    <dd className="min-w-0 truncate">{project.path}</dd>
-                  </div>
-                  <div className="flex gap-2">
-                    <dt className="w-12 shrink-0 text-label-primary">Link</dt>
-                    <dd className="min-w-0 truncate">
-                      {project.link ? (
-                        <a
-                          href={project.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-accent hover:underline"
-                        >
-                          {project.link.replace(/^https?:\/\//, "")}
-                        </a>
-                      ) : (
-                        <span className="text-label-secondary">Local repo</span>
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {project.stack.map((item) => (
-                    <span
-                      key={item}
-                      className="rounded-full border border-glass-edge bg-window px-2.5 py-1 text-[11px] text-label-secondary"
-                    >
-                      {item}
+          {view === "icons" && (
+            <ul className="grid gap-x-3 gap-y-4 win-sm:grid-cols-2 win-lg:grid-cols-3">
+              {shown.map((project) => (
+                <li key={project.app}>
+                  <button
+                    type="button"
+                    onClick={() => openApp(project.app)}
+                    className={`flex h-full w-full flex-col items-center rounded-xl px-3 pb-3 pt-4 text-center hover:bg-[var(--color-control-hover)] ${FOCUS}`}
+                  >
+                    <AppIcon
+                      app={project.app}
+                      size={104}
+                      className="drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]"
+                    />
+                    <span className="mt-3 text-[14px] font-semibold">{project.name}</span>
+                    <span className="mt-1 max-w-[30ch] text-[13px] leading-[1.45] text-ink-soft">
+                      {project.summary}
                     </span>
-                  ))}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      </main>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {view === "list" && (
+            <ul className="divide-y divide-rule">
+              {shown.map((project) => (
+                <li key={project.app} className="flex gap-4 py-4 first:pt-1">
+                  <AppIcon app={project.app} size={48} />
+                  <div className="min-w-0 flex-1 text-[13px] leading-[1.5]">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h2 className="min-w-0 text-[14px] font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => openApp(project.app)}
+                          className={`rounded-sm text-left hover:underline ${FOCUS}`}
+                        >
+                          {project.name}
+                        </button>
+                      </h2>
+                      <ProjectLink project={project} />
+                    </div>
+                    <p className="text-ink-soft">
+                      {project.kind}. {project.status}.
+                    </p>
+                    <p className="mt-1.5 max-w-[64ch]">{project.description}</p>
+                    <p className="mt-1.5 text-ink-soft">Built with {project.stack.join(", ")}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

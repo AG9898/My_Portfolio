@@ -23,8 +23,21 @@ export interface ClooCommand {
   result: ClooCommandResult;
 }
 
+/** Shown in the window's toolbar. Ids match the guide registry. */
+export type ClooSection = "workspace" | "overview" | "features" | "stack" | "status";
+
+export const CLOO_SECTIONS: readonly { id: ClooSection; label: string }[] = [
+  { id: "workspace", label: "Workspace" },
+  { id: "overview", label: "Overview" },
+  { id: "features", label: "Features" },
+  { id: "stack", label: "How it's built" },
+  { id: "status", label: "Status" },
+];
+
 export interface ClooFeature {
   title: string;
+  /** What it means for the person using it. */
+  result: string;
   detail: string;
 }
 
@@ -50,49 +63,53 @@ export const CLOO_PROJECT = {
   status: "Pre-alpha",
   license: "MIT",
   platform: "Linux x64",
-  tagline: "A terminal multiplexer for the way concurrent coding work looks now.",
+  lead:
+    "Cloo is an open-source terminal app for running several coding agents side by side. I wanted to see if I could make a more personal terminal, with the things I liked from others such as tmux and opencode. It's still at an early stage.",
   overview:
-    "Cloo is a public, local-first client-server terminal multiplexer written in Rust. A daemon owns PTYs, terminal grids, scrollback, tabs, panes, and layout state while thin clients attach over a Unix socket. It is designed as a calm workspace for developers coordinating several long-running coding-agent harnesses without sacrificing ordinary shell and TUI behavior.",
+    "Panes, tabs and sessions work today. A background process on your own machine runs everything, and the window only displays it. If you close the window your agents keep working, and when you open it again everything is where you left it.",
   audience:
-    "The primary workflow is one developer coordinating concurrent Codex, Claude Code, and shell tasks. Tmux and Zellij users are the secondary audience, so Cloo keeps a familiar prefix-driven mental model while concentrating its product effort on clearer navigation and visual hierarchy.",
+    "I made it for one developer with Codex, Claude Code and a few ordinary shells open at the same time. The default keys follow tmux, so they'll be familiar if you've used that.",
 } as const;
 
 export const CLOO_STATUS = {
   runtime:
-    "The source-built pre-alpha runtime is functional: the daemon, persistent sessions, attach/detach, panes, tabs, input, resize, copy mode, profile launches, attention data, and client-side chrome foundations are implemented and tested.",
-  visualPass:
-    "M9 is the active visual-fidelity pass. The current attached renderer is a sparse functional scaffold; the approved high-fidelity handoff is the destination and must not be presented as a runtime capture.",
+    "You can leave a session running and come back to it. Panes, tabs, copy mode, agent profiles and signals from agents are built and tested too.",
   distribution:
-    "There is no supported npm or crates.io release. Registry placeholders and the prepared Linux x64 clooterminal package are release infrastructure, not an install recommendation.",
+    "Version 0.0.4 has been on npm since 4 August 2026, as clooterminal. It adds a cloo command.",
   platform:
-    "Linux x64 is the supported distribution target. Other Unix targets remain source-build territory, and Windows is outside the v1 scope.",
+    "Ready-built for Linux x64. macOS and Linux on ARM build from source, and Windows is not planned for version 1.",
 } as const;
 
 export const CLOO_FEATURES: readonly ClooFeature[] = [
   {
-    title: "Persistent daemon-owned sessions",
+    title: "Sessions that keep running",
+    result: "Close the terminal, come back later, and pick up the same session.",
     detail:
-      "Closing or detaching a client leaves daemon-owned PTYs, grids, scrollback, and layout alive. A later client can reattach to the same local workspace, and multiple clients can observe one session.",
+      "The background process holds the running programs, their output, the scrollback and the layout. A window connects to it and can disconnect at any time. More than one window can show the same session.",
   },
   {
-    title: "Tmux-shaped panes and tabs",
+    title: "Panes and tabs",
+    result: "Split, move, resize and zoom from the keyboard, much as in tmux.",
     detail:
-      "Binary splits, directional focus, ratio-based resizing, pane zoom, named tabs, and a C-b prefix preserve a familiar multiplexer model. Layout ratios survive terminal resizing rather than collapsing into fixed cell counts.",
+      "Ctrl+B is the prefix. Splits are stored as proportions, so a layout keeps its shape when the terminal is resized instead of collapsing.",
   },
   {
-    title: "Concurrent coding-agent workspace",
+    title: "Seeing which agent needs you",
+    result: "You can tell without reading every pane.",
     detail:
-      "Validated local profiles launch generic shells, Codex, or Claude Code panes. Names, task labels, and attention provenance are explicit; Cloo never guesses agent state by scraping terminal transcripts.",
+      "Profiles start Codex, Claude Code or a plain shell with a name and a task. Every signal says where it came from.",
   },
   {
-    title: "Terminal compatibility boundaries",
+    title: "Ordinary terminal programs",
+    result: "Editors, pagers and full-screen tools run inside a pane.",
     detail:
-      "An Alacritty-based emulator wrapper handles grids and child modes, while typed input events, capability-gated outer-terminal effects, bracketed paste, focus, mouse routing, alternate screen, and raw-mode restoration protect ordinary terminal applications.",
+      "Terminal emulation is built on alacritty_terminal. Paste, focus, mouse and alternate-screen modes are passed through, and your terminal is put back the way it was when Cloo exits.",
   },
   {
-    title: "Calm client-owned presentation",
+    title: "Looks are set for each window",
+    result: "Two windows on one session can look different.",
     detail:
-      "The client owns frames, focus treatment, themes, status chrome, overlays, and bounded motion. The server sends content and geometry only, so visual preferences never become authoritative session state.",
+      "The background process sends only text and positions. Frames, focus, themes and motion are drawn by whichever window is attached, so a visual setting never changes the session.",
   },
 ] as const;
 
@@ -129,64 +146,43 @@ export const CLOO_STACK: readonly ClooStackGroup[] = [
 
 export const CLOO_ARCHITECTURE: readonly ClooArchitectureLayer[] = [
   {
-    label: "Daemon authority",
-    detail:
-      "One server-side session task serializes every mutation. It owns the PTYs, emulated grids, scrollback, tabs, panes, attention, and ratio-based layout; there is no database or cloud service.",
+    label: "Your programs",
+    detail: "Codex, Claude Code, a shell. Each runs in its own Linux pseudo-terminal.",
   },
   {
-    label: "Local versioned transport",
+    label: "Background process",
     detail:
-      "Thin clients attach over a length-framed Unix socket protocol. They receive snapshots and coalesced damage updates, while typed input and workspace actions travel back to the daemon.",
+      "One task per session makes every change in order. It owns the screens, scrollback, tabs, panes and layout. There is no database.",
   },
   {
-    label: "Client rendering",
+    label: "Unix socket",
     detail:
-      "Clients cache visible cells and compose all chrome locally. Rendering, capability negotiation, raw-mode restoration, input decoding, themes, overlays, and terminal-safe effects remain client concerns.",
+      "A versioned local protocol. A window gets a snapshot when it attaches, then only what changed.",
   },
   {
-    label: "Explicit agent signals",
+    label: "The window",
     detail:
-      "Coding harnesses remain ordinary local programs. Profiles are declarative, attention includes its provenance, and optional adapters use a separate restricted control socket rather than screen scraping or arbitrary command execution.",
+      "Draws the frames, themes and overlays, reads your keys, and sends them back.",
   },
 ] as const;
 
+export const CLOO_INSTALL = "npm install -g clooterminal";
+
 export const CLOO_LINKS = {
   github: {
-    label: "Public source on GitHub",
+    label: "github.com/AG9898/cloo",
     href: "https://github.com/AG9898/cloo",
   },
 } as const;
 
-export const CLOO_BRAND_ASSETS = {
-  product: {
-    src: "/cloo/cloo-product.svg",
-    alt: "Cloo product mark: a rounded terminal with a prompt, cursor, and underscore",
-    plannedUse: "Dock app mark",
-  },
-  command: {
-    src: "/cloo/cloo-command.svg",
-    alt: "Cloo command mark: a compact prompt and underscore",
-    plannedUse: "Compact supporting interface",
-  },
-  workspace: {
-    src: "/cloo/cloo-workspace.svg",
-    alt: "Cloo workspace mark: stacked terminals representing persistent sessions",
-    plannedUse: "Workspace feature storytelling",
-  },
-  agentSignal: {
-    src: "/cloo/cloo-agent-signal.svg",
-    alt: "Cloo agent signal mark: opposing prompts representing agent workflow signals",
-    plannedUse: "Agent workflow storytelling",
-  },
-} as const;
-
 const ABOUT_LINES = [
+  CLOO_PROJECT.lead,
   CLOO_PROJECT.overview,
   CLOO_PROJECT.audience,
 ] as const;
 
 const FEATURE_LINES = CLOO_FEATURES.map(
-  ({ title, detail }) => `${title}: ${detail}`,
+  ({ title, result }) => `${title}: ${result}`,
 );
 
 const STACK_LINES = CLOO_STACK.flatMap(({ label, items }) => [
@@ -203,7 +199,6 @@ const STATUS_LINES = [
   `Platform: ${CLOO_PROJECT.platform}`,
   `License: ${CLOO_PROJECT.license}`,
   CLOO_STATUS.runtime,
-  CLOO_STATUS.visualPass,
   CLOO_STATUS.distribution,
 ] as const;
 
@@ -227,8 +222,8 @@ export const CLOO_COMMANDS = {
       kind: "text",
       lines: [
         "Commands: help, about, features, stack, architecture, status, github, clear, reset",
-        'Prefix controls: C-b %, C-b \", C-b h/j/k/l or arrows, C-b z, C-b c, C-b n/p, C-b d',
-        "This is a deterministic portfolio simulation, not a live shell or Cloo process.",
+        'Prefix controls: C-b %, C-b \", C-b h/j/k/l, C-b z, C-b c, C-b n/p, C-b d',
+        "This is a simulation made for this portfolio, not a live shell or Cloo process.",
       ],
     },
   },
@@ -254,7 +249,7 @@ export const CLOO_COMMANDS = {
   },
   status: {
     name: "status",
-    summary: "Report truthful runtime, M9, platform, and release status.",
+    summary: "Report runtime, platform, and release status.",
     result: { kind: "text", lines: STATUS_LINES },
   },
   github: {
@@ -287,7 +282,7 @@ export const CLOO_INITIAL_TRANSCRIPT: readonly ClooTranscriptEntry[] = [
   {
     id: "simulation-boundary",
     kind: "system",
-    text: "Local deterministic showcase only: no PTY, shell, daemon, or network-backed commands.",
+    text: "Nothing typed here runs on a real machine.",
   },
   {
     id: "welcome-command",
@@ -297,11 +292,55 @@ export const CLOO_INITIAL_TRANSCRIPT: readonly ClooTranscriptEntry[] = [
   {
     id: "welcome-output",
     kind: "output",
-    text: "Functional workspace foundations are implemented; M9 is aligning the sparse attached renderer with the approved handoff.",
+    text: "Sessions, panes, tabs, reattaching and agent profiles work today.",
   },
   {
     id: "help-hint",
     kind: "system",
-    text: "Prompt ready. Type help and press Enter, or use the simulated C-b prefix controls.",
+    text: "Type help and press Enter, or split the pane with the buttons above.",
   },
 ] as const;
+
+// ─── Copy ─────────────────────────────────────────────────────────────────────
+// Read by both the window and the page view, so neither can drift.
+
+export const CLOO_NOTES = [
+  {
+    title: "Running ordinary programs.",
+    detail:
+      "Editors, mouse input, paste and full-screen programs all have to work inside a pane. When Cloo closes, it also has to put your own terminal back the way it was.",
+  },
+  {
+    title: "Knowing when an agent needs you.",
+    detail:
+      "Cloo doesn't read an agent's output and guess, because the guess would often be wrong. It only shows a signal it was sent, and says who sent it.",
+  },
+] as const;
+
+export const CLOO_ATTENTION = {
+  title: "What Cloo does",
+  text: "Panes that need input, have failed or are ready are listed in one queue. You can jump to one, or acknowledge it to take it off the list.",
+  note: "A model with made-up panes. In Cloo, press Ctrl+B and then ! to open it.",
+} as const;
+
+export const CLOO_BUILT = {
+  title: "How Cloo is built",
+  lead: "Cloo has two parts, a background process and the windows that connect to it. Both run on your own machine, and there's no cloud service.",
+} as const;
+
+export const CLOO_STATUS_TITLE = "Where it stands";
+
+export const CLOO_STATUS_FACTS = [
+  { label: "Working", value: CLOO_STATUS.runtime },
+  { label: "Platform", value: CLOO_STATUS.platform },
+  { label: "Getting it", value: CLOO_STATUS.distribution },
+  { label: "Licence", value: CLOO_PROJECT.license },
+] as const;
+
+export const CLOO_INSTALL_NOTE =
+  "Expect rough edges. The newest changes, such as live redraw in every visible pane, are in the source and not in this version yet.";
+
+export const CLOO_ROUTE = CLOO_ARCHITECTURE.map((layer) => ({
+  name: layer.label,
+  detail: layer.detail,
+}));

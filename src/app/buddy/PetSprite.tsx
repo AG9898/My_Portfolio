@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import { useReducedMotion } from "framer-motion"
-import { PET_ANIMATION_STATES } from "./buddyData"
+import { PET_ANIMATION_STATES, PETS, type PetId } from "./buddyData"
 
 // Spritesheet layout constants
 const COLUMNS = 8
@@ -12,6 +12,9 @@ type PetState = keyof typeof PET_ANIMATION_STATES
 
 interface PetSpriteProps {
   state: PetState | string
+  pet?: PetId
+  /** 1 is the size the frames were drawn at. */
+  scale?: number
 }
 
 function getStateData(state: string) {
@@ -24,36 +27,62 @@ function frameToBackground(col: number, row: number): string {
   return `${xPct}% ${yPct}%`
 }
 
-export default function PetSprite({ state }: PetSpriteProps) {
-  const prefersReduced = useReducedMotion()
+/** Both pets share one frame layout, so only the sheet changes. */
+function getSpriteStyle(pet: PetId, scale: number) {
+  const { sheet } = PETS.find((candidate) => candidate.id === pet) ?? PETS[0]
+  return {
+    width: 192 * scale,
+    height: 208 * scale,
+    backgroundImage: `url(${sheet})`,
+    backgroundSize: `${COLUMNS * 100}% ${ROWS * 100}%`,
+    backgroundRepeat: "no-repeat",
+    imageRendering: "pixelated",
+  } as const
+}
 
-  // For reduced-motion: static first frame of idle
+const subscribeToNothing = () => () => {}
+
+export default function PetSprite({ state, pet = "ragdoll", scale = 1 }: PetSpriteProps) {
+  // The server cannot know the setting, so match its markup while hydrating.
+  const isHydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false)
+  const prefersReduced = useReducedMotion() && isHydrated
+  const style = getSpriteStyle(pet, scale)
+  const label = `${pet === "penguin" ? "Penguin" : "Ragdoll cat"}, ${state}`
+
+  // For reduced motion: hold the pose that best shows the state
   if (prefersReduced) {
-    const idleState = PET_ANIMATION_STATES["idle"]
-    const firstFrame = idleState.frames[0]
-    const bgPos = frameToBackground(firstFrame.col, firstFrame.row)
+    const { frames } = getStateData(state)
+    const frame = frames[Math.floor(frames.length / 2)]
     return (
       <div
-        style={{
-          width: 192,
-          height: 208,
-          backgroundImage: "url(/buddy/spritesheet.webp)",
-          backgroundSize: `${COLUMNS * 100}% ${ROWS * 100}%`,
-          backgroundPosition: bgPos,
-          backgroundRepeat: "no-repeat",
-          imageRendering: "pixelated",
-        }}
-        aria-label="Pet sprite (animation paused)"
+        style={{ ...style, backgroundPosition: frameToBackground(frame.col, frame.row) }}
+        aria-label={label}
         role="img"
       />
     )
   }
 
-  return <AnimatedSprite state={state} />
+  return <AnimatedSprite state={state} style={style} label={label} />
 }
 
-function AnimatedSprite({ state }: { state: string }) {
+/** Remount with a new key to play a one-shot animation again. */
+function AnimatedSprite({
+  state: requested,
+  style,
+  label,
+}: {
+  state: string
+  style: CSSProperties
+  label: string
+}) {
   const [frameIdx, setFrameIdx] = useState(0)
+  const [finished, setFinished] = useState<string | null>(null)
+
+  // One-shot animations settle into their fallback, as they do in the app.
+  const state =
+    finished === requested ? getStateData(requested).fallback ?? requested : requested
+
+  useEffect(() => setFinished(null), [requested])
 
   // Track current state and frame idx in refs to avoid stale closures in rAF
   const frameIdxRef = useRef(0)
@@ -90,7 +119,7 @@ function AnimatedSprite({ state }: { state: string }) {
 
         if (nextIdx >= frames.length) {
           if (data.once) {
-            // Stay on last frame — don't loop
+            setFinished(state)
             return
           }
           frameIdxRef.current = 0
@@ -121,16 +150,8 @@ function AnimatedSprite({ state }: { state: string }) {
 
   return (
     <div
-      style={{
-        width: 192,
-        height: 208,
-        backgroundImage: "url(/buddy/spritesheet.webp)",
-        backgroundSize: `${COLUMNS * 100}% ${ROWS * 100}%`,
-        backgroundPosition: bgPos,
-        backgroundRepeat: "no-repeat",
-        imageRendering: "pixelated",
-      }}
-      aria-label={`Pet sprite — ${state}`}
+      style={{ ...style, backgroundPosition: bgPos }}
+      aria-label={label}
       role="img"
     />
   )

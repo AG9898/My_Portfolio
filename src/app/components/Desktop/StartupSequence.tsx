@@ -4,10 +4,11 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PORTFOLIO_LOGO_DARK_SRC } from "../logoAssets";
+import { useView } from "../View/viewState";
+import { completeStartup, isStartupComplete } from "./startupSession";
 
 const BOOT_DURATION_MS = 2400;
 const BOOT_FADE_DURATION_SECONDS = 0.4;
-const STARTUP_SESSION_KEY = "portfolio-startup-complete";
 
 type StartupPhase = "checking" | "boot" | "fading-out" | "done";
 
@@ -22,22 +23,6 @@ function PortfolioLogo({ size = 128 }: { size?: number }) {
       priority
     />
   );
-}
-
-function getSessionStartupComplete() {
-  try {
-    return window.sessionStorage.getItem(STARTUP_SESSION_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function setSessionStartupComplete() {
-  try {
-    window.sessionStorage.setItem(STARTUP_SESSION_KEY, "true");
-  } catch {
-    // Storage can be unavailable in private or locked-down browser contexts.
-  }
 }
 
 function BootPanel({
@@ -78,13 +63,23 @@ function BootPanel({
 }
 
 export default function StartupSequence() {
-  const [phase, setPhase] = useState<StartupPhase>("checking");
+  // Mounted by a switch from the page, there is no server markup to match, so the
+  // answer can be read at once and the black panel never flashes.
+  const isHydrating = useView() === null;
+  const [phase, setPhase] = useState<StartupPhase>(() =>
+    !isHydrating && isStartupComplete() ? "done" : "checking"
+  );
   const [progress, setProgress] = useState(0);
   const reduceMotion = useReducedMotion() ?? false;
   const hasStartedBoot = useRef(false);
 
   useEffect(() => {
-    if (getSessionStartupComplete()) {
+    // Someone handed over by the guide is mid-conversation: skip the boot.
+    if (new URLSearchParams(window.location.search).has("handoff")) {
+      completeStartup();
+    }
+
+    if (isStartupComplete()) {
       setPhase("done");
       return;
     }
@@ -112,7 +107,7 @@ export default function StartupSequence() {
       }
 
       window.setTimeout(() => {
-        setSessionStartupComplete();
+        completeStartup();
         setPhase("fading-out");
       }, reduceMotion ? 80 : 180);
     };

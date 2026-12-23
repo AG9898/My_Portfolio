@@ -24,6 +24,24 @@
 
   /* Accent */
   --color-accent: #0A84FF;
+  --color-accent-strong: #0064D2;
+
+  /* Window contents */
+  --color-paper:        #1E1E20;
+  --color-paper-raised: #2A2A2D;
+  --color-ink:          #F5F5F7;
+  --color-ink-soft:     #ADADB4;
+  --color-rule:         rgba(255, 255, 255, 0.12);
+  --color-button:       #3A3A3D;
+  --color-bar:          var(--color-chrome);
+  --tint:               var(--color-accent-strong);
+  --tint-ink:           #6CB5FF;
+
+  /* Laid over the wallpaper where the page puts text on it */
+  --color-veil:         10 10 24;
+  --veil-solid:         0.78;
+  --veil-clear:         0.32;
+  --color-tone:         #28282B;
 
   /* Traffic lights — fixed, no inversion in light mode */
   --traffic-red:    #FF5F57;
@@ -50,7 +68,45 @@
   --color-label-tertiary:  rgba(0, 0, 0, 0.72);
 
   --color-accent: #007AFF;
+  --color-accent-strong: #0064D2;
+
+  --color-paper:        #FFFFFF;
+  --color-paper-raised: #F2F2F5;
+  --color-ink:          #1C1C1E;
+  --color-ink-soft:     #5D5D64;
+  --color-rule:         rgba(0, 0, 0, 0.12);
+  --color-button:       #FFFFFF;
+  --tint-ink:           #0058BC;
+
+  --color-veil:         255 255 255;
+  /* White over a dark corner goes grey, so it has to cover more. */
+  --veil-solid:         0.88;
+  --veil-clear:         0.12;
+  --color-tone:         #F2F2F5;
 }
+
+/* ─── App colours ────────────────────────────────────────────────────────── */
+
+/* One colour per project, from its icon. It marks the main action, links, and
+   small details. Surfaces stay neutral, as they do in a Mac app. */
+
+[data-app-tint="bfr"] { --tint: #C4162A; --tint-ink: #FF8F87; }
+[data-app-tint="weather"] { --tint: #0B63CE; --tint-ink: #7DB9FF; }
+[data-app-tint="waypoint"] { --tint: #C3224F; --tint-ink: #FF93AB; }
+[data-app-tint="pigeoncoop"] { --tint: #3F5078; --tint-ink: #A9BCE4; }
+[data-app-tint="glass-atlas"] { --tint: #08736D; --tint-ink: #5FD8C8; }
+[data-app-tint="buddy"] { --tint: #6247D6; --tint-ink: #BFB2FF; }
+[data-app-tint="about"] { --tint: #8A5A00; --tint-ink: #F2BE4B; }
+[data-app-tint="cloo"] { --tint: #6B45B8; --tint-ink: #C9AEFB; }
+
+[data-theme="light"] [data-app-tint="bfr"] { --tint-ink: #B81428; }
+[data-theme="light"] [data-app-tint="weather"] { --tint-ink: #0A58B8; }
+[data-theme="light"] [data-app-tint="waypoint"] { --tint-ink: #B01E47; }
+[data-theme="light"] [data-app-tint="pigeoncoop"] { --tint-ink: #3F5078; }
+[data-theme="light"] [data-app-tint="glass-atlas"] { --tint-ink: #07665F; }
+[data-theme="light"] [data-app-tint="buddy"] { --tint-ink: #5A3FD0; }
+[data-theme="light"] [data-app-tint="about"] { --tint-ink: #855600; }
+[data-theme="light"] [data-app-tint="cloo"] { --tint-ink: #6238B0; }
 
 /* ─── Resets ─────────────────────────────────────────────────────────────── */
 
@@ -62,11 +118,34 @@
 
 html,
 body {
+  margin: 0;
+  padding: 0;
+}
+
+/* ─── Views ──────────────────────────────────────────────────────────────── */
+
+/* data-view is set before the first paint. Without scripts it is missing, and
+   the page is what shows. */
+
+html {
+  scroll-padding-top: 44px;
+}
+
+html[data-view="desktop"],
+html[data-view="desktop"] body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  margin: 0;
-  padding: 0;
+}
+
+html[data-view="desktop"] [data-page-view],
+html:not([data-view="desktop"]) [data-desktop-shell] {
+  display: none;
+}
+
+/* Controls that would do nothing without scripts. */
+html:not([data-view]) [data-needs-scripts] {
+  display: none;
 }
 
 body {
@@ -142,9 +221,45 @@ select {
   }
 }
 
+/* Keeps the page's words readable on any wallpaper: solid enough behind the
+   introduction for 4.5:1 on the worst case, clearing towards the windows. */
+.page-veil {
+  background: linear-gradient(
+    100deg,
+    rgb(var(--color-veil) / var(--veil-solid)) 0%,
+    rgb(var(--color-veil) / calc(var(--veil-solid) - 0.06)) 45%,
+    rgb(var(--color-veil) / var(--veil-clear)) 85%
+  );
+}
+
+.page-veil[data-even] {
+  background: rgb(var(--color-veil) / calc(var(--veil-solid) - 0.06));
+}
+
+@media (max-width: 767px) {
+  .page-veil {
+    background: rgb(var(--color-veil) / calc(var(--veil-solid) - 0.06));
+  }
+}
+
 /* ─── Glass utility classes ──────────────────────────────────────────────── */
 
 @layer utilities {
+  .win-container {
+    container: win / inline-size;
+  }
+
+  /* PigeonCoop's 48px canvas grid */
+  /* Lost contact in the PigeonCoop sample: hatched, so it reads as a gap. */
+  .pigeon-gap {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      #9AA5B8 0 2px,
+      transparent 2px 6px
+    );
+    box-shadow: inset 0 0 0 1px #9AA5B8;
+  }
+
   .glass {
     background: var(--color-window);
     backdrop-filter: blur(28px) saturate(180%);
@@ -170,11 +285,98 @@ select {
   }
 }
 
+/* ─── Guide ──────────────────────────────────────────────────────────────── */
+
+.guide-pane {
+  right: 16px;
+  bottom: 16px;
+  width: 340px;
+  height: min(520px, calc(100vh - 72px));
+}
+
+/* The centred dock would run into the pane, so sit above it. */
+@media (max-width: 1120px) {
+  html[data-view="desktop"] .guide-pane {
+    bottom: 96px;
+    height: min(480px, calc(100vh - 152px));
+  }
+}
+
+/* No room for a window beside the pane: leave the top half for it. */
+@media (max-width: 1019px) {
+  html[data-view="desktop"] .guide-pane {
+    height: min(320px, 42vh);
+  }
+}
+
+/* Shorter on the page, so what it points at fits above it. */
+html[data-view="page"] .guide-pane {
+  height: min(430px, calc(100vh - 76px));
+}
+
+/* Leaves enough page below the last section to lift it clear of the pane. */
+html[data-view="page"]:has(.guide-pane) [data-page-sheets] {
+  padding-bottom: min(480px, 60dvh);
+}
+
+/* Closed, it says less on the page, so it fits beside the sheets and not over
+   them. It is still read out in full. */
+@media (max-width: 1839px) {
+  html[data-view="page"] .guide-label-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* On a phone it is a sheet, and the page keeps the top half. */
+@media (max-width: 767px) {
+  html[data-view="page"] .guide-pane {
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 52dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    /* The page scrolls under it, so it has to be more solid than a window's glass. */
+    background: var(--color-paper);
+  }
+
+  /* Replies are white in light mode, so the sheet behind them can't be. */
+  [data-theme="light"][data-view="page"] .guide-pane {
+    background: var(--color-tone);
+  }
+
+}
+
+[data-guide-lit] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 6px;
+  border-radius: 8px;
+  animation: guide-lit 2.6s ease-out both;
+}
+
+@keyframes guide-lit {
+  0% { outline-color: transparent; outline-offset: 14px; }
+  14%, 70% { outline-color: var(--color-accent); outline-offset: 6px; }
+  100% { outline-color: transparent; outline-offset: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-guide-lit] { animation: none; }
+}
+
 /* During window drag: reduce backdrop-filter cost for browsers that recompute it every frame */
 body.is-dragging .glass,
 body.is-dragging .glass-chrome {
   backdrop-filter: blur(10px) saturate(150%);
   -webkit-backdrop-filter: blur(10px) saturate(150%);
+}
+
+/* A frame would swallow the pointer as a window is dragged across it */
+body.is-dragging iframe {
+  pointer-events: none;
 }
 
 /* CV PDF export mode */

@@ -161,7 +161,7 @@ Default transient colors live in `WallpaperProvider`: flow field starts with bac
 | Desktop sidebar left offset | `16px` from viewport left |
 | Desktop sidebar top offset | `48px` (clears menu bar) |
 | Desktop icon gap | `12px` |
-| Desktop icon SVG size | `56×56px` |
+| Desktop icon slot / artwork | `56×56px` / `50×50px` |
 | Desktop icon label | `11px` system font, below icon |
 | Window default size | `760×520px` |
 | Window border radius | `12px` |
@@ -171,30 +171,110 @@ Default transient colors live in `WallpaperProvider`: flow field starts with bac
 | Dock border radius | `22px` |
 | Dock icon base size | `56px` |
 | Dock icon magnified max | `86px` |
+| Dock icon artwork | 70% of its slot (39px at rest, 60px magnified). Any larger and the magnified icon covers its tooltip |
 | Dock bottom offset | `12px` from viewport bottom |
 | Traffic light button diameter | `12px` |
 | Traffic light gap | `8px` |
 | Boot logo size | `64×64px`, centered in viewport |
 | Boot progress bar | `176×4px`, positioned `64px` below center |
 
-## App content surfaces
+## The guide pane
 
-- Home, About, Projects, and Contact content should use the same token-backed surfaces as shell chrome: `bg-window`, `bg-chrome`, `border-glass-edge`, `text-label-primary`, `text-label-secondary`, and `bg-accent`.
-- Notes/TextEdit-style sidebars should stay compact and use deterministic widths (`w-48` to `w-56`) so resizable windows do not reflow unpredictably.
-- Finder-style project browsers should keep sidebars deterministic (`w-52` is the current project-window width) and use token-backed cards or rows for repeated project entries.
-- Mail-style compose views should use deterministic mailbox sidebars (`w-52` is the current Contact width), token-backed compose headers, and normal outbound links instead of backend form controls.
-- Decorative editor controls must use token-backed hover and border styles; do not introduce inline hex or one-off backdrop classes inside page content.
+It is a native part of both views, so it borrows from Messages and uses the portfolio's own materials. Do not carry over Glass Atlas's colours or type.
+
+| Element | Spec |
+|---|---|
+| Open pane | `.glass`, 12px radius, 340px wide, 16px from the bottom right corner |
+| Closed button | `.glass`, pill, same corner. On the page it is shorter and gives way; see [The page view](#the-page-view) |
+| Visitor's message | `bg-accent` bubble, right aligned |
+| Reply | `bg-chrome` bubble, left aligned |
+| Action line | Centred, 11px, with the app's own icon; it is a button that repeats the action |
+| Spotlight | 2px accent ring around the spot, fading after about two seconds; a still ring under reduced motion |
+| On the page | Same corner and width, 430px tall, so what it points at fits above it |
+| Phone | Sheet over the bottom 52% of the screen, on solid paper, 15px messages, 44px controls, 16px input text so iOS does not zoom |
+
+The window's own opening animation is the feedback for an action. Do not add a second effect on top of it.
+
+## Window contents
+
+The title bar and window frame belong to the desktop. Everything below them follows this section. The parts live in `src/app/components/WindowContent/`.
+
+### Surfaces and text
+
+| Token | Class | Purpose |
+|---|---|---|
+| `--color-paper` | `bg-paper` | Opaque page behind all reading text |
+| `--color-paper-raised` | `bg-paper-raised` | Sidebars, rows, and wells on the page |
+| `--color-ink` / `--color-ink-soft` | `text-ink` / `text-ink-soft` | Main and supporting text |
+| `--color-rule` | `border-rule` / `divide-rule` | Hairlines |
+| `--color-bar` | `bg-bar` | The toolbar under the title bar |
+
+- Window contents look like macOS: neutral surfaces, grouped rows with hairlines between them, and system-style controls. A project's colour comes from its icon, its links and main action, its charts, and what it shows. Never from a coloured band behind the page.
+- `GROUP` in `parts.tsx` is the one grouped box: 10px corners, a hairline border, `bg-paper-raised`. `Facts`, `LinkRows`, `DisclosureGroup`, and every interactive pane use it.
+- Contents are opaque, so contrast never depends on the wallpaper. Text meets 4.5:1 in both themes. Do not use `text-label-secondary` for reading text; it is a shell colour and falls short on white.
+- `text-white` belongs on `bg-tint` or `bg-accent-strong`, never on `bg-accent`.
+
+### App colours
+
+`AppFrame` sets `data-app-tint`, which gives each app colours taken from its icon (defined in `globals.css`):
+
+| Token | Use |
+|---|---|
+| `tint` | Fill behind white text, such as the main action |
+| `tint-ink` | Links and marks on paper; differs per theme |
+
+### Layout
+
+- Size by the **window**, never the browser. `win-container` marks the window's content; `win-sm:` (440px), `win-md:` (560px), `win-lg:` (720px) and `win-xl:` (860px) are container-query variants from `tailwind.config.js`. Do not use `sm:`, `md:` or `lg:` inside a window.
+- Every section hangs off one axis: its name right-aligned in a 10rem column, its content on the right, at most 66 characters wide. Below 720px the name moves above the content.
+- A project opens with `AppHeader`: the icon, the name, one sentence on what it is, and something to use or look at. Then what it does, what it did, and what was hard. Depth sits in native `<details>` disclosures.
+- No uppercase eyebrow labels, no pills, no grids of identical cards, and no control that does nothing.
+- A pane that imitates a project says, in a caption, which parts are real and which are made up. Numbers that will age carry their date.
+- Sliders and checkboxes are native inputs with `accent-accent-strong` and a visible focus ring.
+- Title 22px (28px from 560px), body 14px, captions 12px, nothing under 11px.
+
+### App icons
+
+- All twelve come from `AppIcon` and live in `public/app-icons/` as hand-written SVG, 3–4 KB each.
+- They follow current macOS icons: **one simple, front-on symbol in a few layers, on a plain or softly graded tile**. Not a realistic object, and not a white glyph on a saturated gradient.
+- Mix the tiles, so the set doesn't read as a row of coloured squares. Home, Contact, and PigeonCoop are white, Cloo is near-black, Waypoint is a lighter ink, and the rest have a colour.
+- One outline (a superellipse, exponent 5, filling the canvas), light from above, a thin lit edge, and one soft shadow under each layer (`dy` 12, blur 14, 20%). The tile has no shadow in the file; the desktop and Dock add it.
+- It must read at 50px: one large shape and few parts. To add one, start from an existing file and keep its `<defs>` for the outline, edge, and shadow.
+- Do not reproduce a real app's icon, Apple artwork, or any Brave Frontier art.
 
 ### Project-branded simulations
 
 - A product simulation may preserve a project's own visual system inside the app content area while
   the surrounding title bar and window chrome continue to use portfolio Liquid Glass tokens.
-- The Cloo workspace remains dark in both portfolio themes and uses named `cloo-*` Tailwind
+- The Cloo workspace and its small demos remain dark in both portfolio themes; the page around them follows the theme. They use named `cloo-*` Tailwind
   tokens derived from its Storm palette. Do not scatter Storm hex values through components or use
   stock Tailwind colors as substitutes.
 - Cloo focus and attention treatments retain text or glyph signals in addition to color. Motion for
   focus, split, zoom, detach, and overlays must be interruptible and simplify under reduced motion.
 - Full Cloo visual and responsive requirements live in [`CLOO.md`](CLOO.md).
+
+---
+
+## The page view
+
+The desktop opened up for reading: an opening on the wallpaper, then ten bounded sheets. It uses the same tokens, icons, `[data-app-tint]` colours and system font stack, and none of the window chrome except in the opening.
+
+| Element | Spec |
+|---|---|
+| Opening column | `BAND` in `pageParts.tsx`: 20px margins on phones, 40px from `md`, clear of the section list from `lg`, 1520px at most |
+| Name | As wide as its column (`20.5cqi`, no taller than 30% of the screen), bold, tight |
+| Sheets | `SHEET_BAND`: 12px margins on phones, 24px from `md`. From `lg` they line up with the opening and stay 112px clear of the right edge, where the assistant's button sits. `bg-paper`, a hairline border and a soft shadow |
+| Sheet heading | 21px beside a 32px icon |
+| Text | 16px at 1.6, 62ch wide at most; facts and piece titles 14px; captions 12px |
+| Section list | `.glass`, 216px, floating from `lg`. Below that it is the Contents menu in the bar |
+| Bar | `.glass-menubar`, 44px |
+| Backgrounds | The wallpaper throughout, under an even `.page-veil` behind the sheets |
+| Assistant button | "Ask" beside the sheets, with the full label from 1840px. Below `lg` it steps aside while reading down, and returns on scrolling up or at the end |
+
+- `.page-veil` sits between the wallpaper and any text on it. Its strength is set so every wallpaper keeps text at 4.5:1; check by sampling pixels if it changes. Use `text-ink` there, never `text-ink-soft`.
+- The opening's windows are real demos, marked `aria-hidden` and inert. A click goes to the section.
+- Only the opening uses display-size type. In the sheets, character comes from what each one holds. Do not add a display face, uppercase labels, pills or card grids.
+- One transition: the front window opens out into the page, and the page folds into its window (460ms). Nothing animates in on scroll.
 
 ---
 

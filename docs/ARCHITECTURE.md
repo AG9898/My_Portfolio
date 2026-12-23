@@ -16,7 +16,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 - **Client interaction layer:** `framer-motion`, `react-rnd`, `next-themes`, Radix dropdown menus, `lucide-react`, canvas wallpaper using `simplex-noise`, optional WebGL2 wallpaper rendering, and a dependency-free React simulator for Cloo.
 - **Static assets:** served from `public/`, including `cv.pdf` (generated artifact for CV download).
 - **Static data:** `src/data/resume.json` — JSON Resume v1 schema file; agent-editable source of truth for all CV content.
-- **Backend/database/auth:** none.
+- **Backend/database/auth:** none. The approved guide calls the chat API hosted by Glass Atlas.
 
 ---
 
@@ -24,21 +24,21 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 
 ### App Router
 
-- `src/app/layout.tsx` mounts the persistent desktop shell and window manager provider.
+- `src/app/layout.tsx` sets metadata and the two inline view scripts, and mounts `components/View/SiteShell.tsx`, which holds the providers, the shared wallpaper, both views and the guide.
   - `html` element carries `suppressHydrationWarning` (required by `next-themes`).
   - `ThemeProvider` uses `attribute="data-theme"` to match the CSS selector `[data-theme="light"]` in `globals.css`; `defaultTheme="dark"`, `enableSystem={false}`.
-  - `WindowManagerProvider` wraps the desktop root, making window state available to all client components.
-  - `MobileFallback` renders outside the desktop provider and is visible below the `md` breakpoint; the desktop provider/root are hidden at those widths.
-  - `#desktop-root` div is `position: fixed; inset: 0; overflow: hidden; bg-desktop` — the stable shell container that never unmounts.
+  - `WindowManagerProvider` wraps both views, so windows are still open after a visit to the page. It follows the address only while the desktop shows, and changes the address only when a different window comes forward.
+  - The desktop is unmounted while the page shows, and never shows below the `md` breakpoint.
+  - `#desktop-root` div is `position: fixed; inset: 0; overflow: hidden`. The wallpaper sits behind it, outside the view, because the page uses it too.
   - Font is set via inline `style` on `body` using the macOS system font stack (`-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif`); no Google Fonts import.
-  - Inside `#desktop-root`, from back to front: `<Wallpaper />`, `<DesktopSurface />` (`z-index: 5`, empty-desktop interaction layer for marquee select + context menu), `<MenuBar />` (`z-50`, `h-7`), `<DesktopShortcuts />` (`z-10`, top: 48px), a desktop-sized `[data-desktop-layer="windows"]` wrapper containing `<WindowRenderer />` (window z-index 21+), `<Dock />` (`z-40`, `bottom-3`), and `<DesktopMenuLayer />` (renders the active context menu at `z-index: 10000` and the Get Info panel at `z-index: 9000`). The shell content is wrapped in `<DesktopProvider>` (inside `WallpaperProvider`) which owns icon selection, context-menu, and Get Info state.
+  - Inside `#desktop-root`, from back to front: `<DesktopSurface />` (`z-index: 5`, empty-desktop interaction layer for marquee select + context menu), `<MenuBar />` (`z-50`, `h-7`), `<DesktopShortcuts />` (`z-10`, top: 48px), a desktop-sized `[data-desktop-layer="windows"]` wrapper containing `<WindowRenderer />` (window z-index 21+), `<Dock />` (`z-40`, `bottom-3`), and `<DesktopMenuLayer />` (renders the active context menu at `z-index: 10000` and the Get Info panel at `z-index: 9000`). The shell content is wrapped in `<DesktopProvider>` (inside `WallpaperProvider`) which owns icon selection, context-menu, and Get Info state.
   - `<WindowRenderer />` takes no children — it resolves content from the `WINDOW_CONTENT` registry internally.
 - App window content is decoupled from Next.js routing. `WindowRenderer` imports every page component directly and maps them to their `AppId` in a static `WINDOW_CONTENT` registry. Each open window always mounts its own component instance, so multiple windows are simultaneously visible regardless of which window has focus.
-- Route changes dispatch `syncRoute` so direct browser entry to `/`, `/projects`, `/about`, `/contact`, `/cv`, `/glass-atlas`, `/weather`, `/pigeoncoop`, `/buddy`, `/bfr`, or `/cloo` opens and focuses the matching app window without unmounting wallpaper, menu bar, dock, desktop icons, or other open windows.
+- Route changes dispatch `syncRoute` so direct browser entry to `/`, `/projects`, `/about`, `/contact`, `/cv`, `/glass-atlas`, `/weather`, `/waypoint`, `/pigeoncoop`, `/buddy`, `/bfr`, or `/cloo` opens and focuses the matching app window without unmounting wallpaper, menu bar, dock, desktop icons, or other open windows.
 
 ### Desktop Shell
 
-- Owns wallpaper, startup sequence, desktop icon column, menu bar, dock, and mobile fallback.
+- Owns startup sequence, desktop icon column, menu bar, and dock.
 - Does not own per-window content state beyond shell-level navigation affordances.
 
 #### StartupSequence (`src/app/components/Desktop/StartupSequence.tsx`)
@@ -53,7 +53,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 
 - Static 28px bar using `.glass-menubar` with `borderBottom: 1px solid rgba(255,255,255,0.08)`.
 - Left: portfolio logo Radix dropdown → focused-app name Radix dropdown (updates live as window focus changes, falls back to "Finder") → app-specific Radix dropdowns (File / Edit / View / Window / Help).
-- Right: theme toggle button → Control Centre SVG → Battery visual (24×12px rect, 78% fill, decorative) → Wi-Fi SVG → date → live clock.
+- Right: Desktop / Page switch → theme toggle button → Control Centre SVG → Battery visual (24×12px rect, 78% fill, decorative) → Wi-Fi SVG → date (from 900px) → live clock.
 - Includes a right-side icon button that toggles the `next-themes` theme between dark and light.
 - Includes a wallpaper picker in the right-side status cluster. The picker selects the active wallpaper theme and exposes compact color controls only for the active customizable theme inline inside the existing dropdown; it does not open a separate settings window.
 - Dropdown menus are implemented in `src/app/components/MenuBar/MenuDropdown.tsx` using `@radix-ui/react-dropdown-menu`. Popovers use `.glass-chrome` styling and Radix animation state attributes for open/close transitions. Menus are keyboard accessible (arrow keys, Enter, Escape).
@@ -71,7 +71,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 #### WallpaperProvider (`src/app/components/Desktop/WallpaperProvider.tsx`)
 
 - Owns the selected wallpaper type and transient per-wallpaper settings.
-- Exposes setters for the active wallpaper and the active theme's color settings to `Wallpaper`, `MenuBar`, and mobile fallback surfaces.
+- Exposes setters for the active wallpaper and the active theme's color settings to `Wallpaper`, `MenuBar`, and the page view.
 - Does not persist wallpaper selection or custom colors to `localStorage`, `sessionStorage`, URL state, or cookies; selections reset on a full reload.
 - Keeps each wallpaper's settings independent. For example, flow field background and line colors do not share state with Tahoe Dawn gradient colors, smoke color, or cyber grid colors.
 - Supported wallpaper ids are `flow-field`, `tahoe-dawn`, `spooky-smoke`, and `gradient-dots`. Customizable settings are currently `flowFieldSettings.backgroundColor` and `lineColor`; `tahoeDawnSettings.backgroundColor`, `dawnColor`, and `glowColor`; `spookySmokeSettings.smokeColor`; and `gradientDotsSettings.backgroundColor`, `dotColor` for grid lines, and `rippleColor` for pulse/glow.
@@ -81,7 +81,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 - Static bottom dock using `.glass-dock`, absolutely positioned at `bottom-3`, centered horizontally.
 - Dock border: `1px solid rgba(255,255,255,0.22)`. Dock shadow: inset top/bottom highlights + `0 30px 80px rgba(0,0,0,0.5)`.
 - Dock padding: `8px 12px`, border radius: `22px`. Icon base size: `56px`.
-- Renders one button per app from `APPS` filtered to `showInDock !== false` — the five core apps (Home, Projects, About, Contact, CV) plus Cloo as the sixth item. Project-specific apps normally set `showInDock: false` and appear only in `DesktopShortcuts`; Cloo is the deliberate exception. Each icon uses an individual SVG matching the design handoff or the project's approved product mark.
+- Renders one button per app from `APPS` filtered to `showInDock !== false` — the five core apps (Home, Projects, About, Contact, CV) plus Cloo as the sixth item. Project-specific apps normally set `showInDock: false` and appear only in `DesktopShortcuts`; Cloo is the deliberate exception. Artwork comes from the shared `AppIcon`.
 - Clicking a dock icon dispatches the `open` action; if the app is already open, focuses and restores it without duplicating.
 - Magnification uses a cosine-falloff algorithm: 100px radius, 56px base, 86px max, -8px lift at peak. Implemented with `framer-motion` `useTransform`/`useSpring` reading a `useMotionValue` tracking `clientX`.
 - Spring config: `{ stiffness: 600, damping: 35, duration: 0.22 }`.
@@ -92,9 +92,9 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 #### Desktop Shortcuts (`src/app/components/Desktop/DesktopShortcuts.tsx`)
 
 - 88px-wide left sidebar column, positioned `left: 16px; top: 48px` (clears menu bar).
-- Renders one shortcut item for every `APPS` entry with `showInDock === false` — five project apps (Glass Atlas, Weather & Wellness, PigeonCoop, buddy, BFR). Core Home, Projects, About, Contact, and CV apps remain Dock-only.
-- Each project shortcut shows its macOS-style app icon from `public/app-icons/` (the same set as the Projects Finder) in a 56×56px slot, mapped by `APP_ICON_SRC`. The Get Info panel reuses the same `ShortcutFileIcon`.
-- File labels are mapped via the `ICON_LABELS` record (`"glass_atlas/"`, `"weather.dash"`, `"pigeoncoop.app"`, `"buddy.cli"`, and `"bfr.game"`); route/id come from `APPS`.
+- Renders one shortcut item for every `APPS` entry with `showInDock === false` — six project apps (Glass Atlas, Weather & Wellness, Waypoint, PigeonCoop, buddy, BFR). Core Home, Projects, About, Contact, and CV apps remain Dock-only.
+- Each shortcut shows its icon at 50px in a 56×56px slot. `AppIcon` (`src/app/components/AppIcon.tsx`) maps every `AppId` to its artwork in `public/app-icons/` and is the only source of app icons: desktop, Dock, Get Info (through `ShortcutFileIcon`), Home, Projects, and project headers.
+- File labels are mapped via the `ICON_LABELS` record (`"glass_atlas/"`, `"weather.dash"`, `"waypoint.trip"`, `"pigeoncoop.app"`, `"buddy.cli"`, and `"bfr.game"`); route/id come from `APPS`.
 - Single click: selected state — `rgba(10,132,255,0.28)` background + `1px solid rgba(10,132,255,0.55)` border; label becomes `rgba(10,132,255,0.95)` pill.
 - Double click: dispatches `open` action to the window manager; focuses and restores the window if already open.
 - Right click: selects the icon and opens a context menu (`Open`, `Get Info`).
@@ -110,29 +110,30 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 
 #### App Metadata (`src/app/components/appMetadata.ts`)
 
-- Shared registry of all portfolio apps: Home, Projects, About, Contact, CV, Glass Atlas, Weather & Wellness, PigeonCoop, buddy, BFR, and Cloo.
+- Shared registry of all portfolio apps: Home, Projects, About, Contact, CV, Glass Atlas, Weather & Wellness, Waypoint, PigeonCoop, buddy, BFR, and Cloo.
 - Exports `AppId` union type, `AppSize` and `AppPosition` helper types, `AppMetadata` interface (id, route, label, title, icon, defaultSize, defaultPosition, showInDock), and `APPS` array.
-- `AppId` is `"home" | "projects" | "about" | "contact" | "cv" | "glass-atlas" | "weather" | "pigeoncoop" | "buddy" | "bfr" | "cloo"`.
-- `AppMetadata.route` is a string literal union covering `/`, `/projects`, `/about`, `/contact`, `/cv`, `/glass-atlas`, `/weather`, `/pigeoncoop`, `/buddy`, `/bfr`, `/cloo`.
-- `defaultSize` provides the window's initial `{width, height}` in pixels; runtime open paths center the window in the desktop safe area with `getCenteredWindowPositionForViewport()`. `defaultPosition` remains a fallback for non-browser contexts.
+- `AppId` is `"home" | "projects" | "about" | "contact" | "cv" | "glass-atlas" | "weather" | "waypoint" | "pigeoncoop" | "buddy" | "bfr" | "cloo"`.
+- `AppMetadata.route` is a string literal union covering `/`, `/projects`, `/about`, `/contact`, `/cv`, `/glass-atlas`, `/weather`, `/waypoint`, `/pigeoncoop`, `/buddy`, `/bfr`, `/cloo`.
+- `defaultSize` provides the window's initial `{width, height}` in pixels; runtime open paths center the window in the desktop safe area with `getOpeningGeometry()`. An app with `fitsWidth` (Waypoint) opens narrower on a narrow screen, so the button at the right of its toolbar is never cut off. `defaultPosition` remains a fallback for non-browser contexts.
 - `title` is the full window title bar string; `label` is the short dock/shortcut label.
-- `showInDock?: boolean` — when explicitly `false`, the app appears in `DesktopShortcuts` only and is excluded from the Dock. When omitted or `true`, the app appears in the Dock and not in `DesktopShortcuts`. The five core apps (Home, Projects, About, Contact, CV) and Cloo omit this field; Glass Atlas, Weather, PigeonCoop, buddy, and BFR set it to `false`. Cloo is the first project-showcase exception promoted into the Dock.
+- `showInDock?: boolean` — when explicitly `false`, the app appears in `DesktopShortcuts` only and is excluded from the Dock. When omitted or `true`, the app appears in the Dock and not in `DesktopShortcuts`. The five core apps (Home, Projects, About, Contact, CV) and Cloo omit this field; Glass Atlas, Weather, Waypoint, PigeonCoop, buddy, and BFR set it to `false`. Cloo is the first project-showcase exception promoted into the Dock.
+- `COMPANIONS` lists second windows that belong to an app; today that is only `waypoint-phone`. `WindowId` is an `AppId` or a companion's id, and `getWindowApp()` gives the app a window belongs to. A companion has no icon, route, project or place on the page of its own.
 - No state, no hooks, no reducer logic — pure static metadata consumed by the window manager and shell components.
 
 ### Window Manager
 
 - Owns open window records, focused app, z-index order, geometry, minimized/maximized/snapped state, and restore geometry.
-- Enforces one window per app/route by default.
+- Enforces one window per app/route, plus any companion window the app has.
 - Handles open, focus, close, minimize, restore, maximize, snap, drag, and resize actions deterministically.
 
 #### Window State Reducer (`src/app/components/WindowManager/windowReducer.ts`)
 
 - Pure TypeScript module — no React hooks or side effects. Wired into `useReducer` by the WindowManagerProvider.
-- **`WindowState`**: `openWindows: WindowEntry[]`, `focusedId: AppId | null`, `zIndexMap: Partial<Record<AppId, number>>`.
+- **`WindowState`**: `openWindows: WindowEntry[]`, `focusedId: WindowId | null`, `zIndexMap: Partial<Record<WindowId, number>>`.
 - **`WindowEntry`**: `id`, `route`, `geometry` (`x, y, width, height`), `restoreGeometry`, `minimized`, `maximized`, `snapped: "none" | "left" | "right"`.
 - **`WindowAction`** union covers all 11 action types: `open`, `focus`, `close`, `minimize`, `restore`, `maximize`, `snapLeft`, `snapRight`, `drag`, `resize`, `syncRoute`.
 - `open` action: if the app is already in `openWindows`, it focuses and unminimizes that entry without duplicating. Otherwise appends a new `WindowEntry` using `defaultSize`/`defaultPosition` from the caller.
-- `syncRoute` action: maps the current pathname to the `APPS` registry, then opens/focuses/restores the matching app window using its default metadata. Existing windows are updated in place, so hydration and route changes do not create duplicates. Returns state unchanged if `focusedId` already equals the matched app id, preventing spurious z-index increments on URL-push feedback cycles.
+- `syncRoute` action: maps the current pathname to the `APPS` registry, then opens/focuses/restores the matching app window at the size and position the provider passes, or its default metadata. Existing windows are updated in place, so hydration and route changes do not create duplicates. Returns state unchanged if the focused window is already at that address, which a companion shares with its app, preventing spurious z-index increments on URL-push feedback cycles.
 - `close` action: removes the entry and selects the next highest z-index **visible (non-minimized)** open window as `focusedId`, or null if none remain. Minimized windows are excluded from this selection to avoid `focusedId` pointing at a non-rendered window.
 - `maximize` action: saves current geometry to `restoreGeometry` and sets `geometry` to a zero-size sentinel — the WindowRenderer fills the desktop area using viewport dimensions. Toggling maximize again calls `restore`.
 - `snapLeft`/`snapRight` actions: accept `desktopWidth`/`desktopHeight` from the caller and compute exact half-screen geometry.
@@ -158,7 +159,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 - Uses `react-rnd` (`<Rnd>`) for drag and resize; `onDragStop` dispatches `drag` action, `onResizeStop` dispatches `resize` action.
 - The layout wrapper around `WindowRenderer` must remain `position:absolute; inset:0` because `react-rnd` uses `bounds="parent"` for draggable window limits.
 - Clicking any part of a window dispatches a `focus` action via `onMouseDown`.
-- z-index: each window's `zIndexMap[id]` value is added to `WINDOW_Z_BASE = 20`, placing windows above the wallpaper (0) and shortcuts (z-10) but below the dock (z-40) and menu bar (z-50).
+- z-index: each window's `zIndexMap[id]` value is added to `WINDOW_Z_BASE = 20`. That counter only ever grows, so the `windows` layer carries its own `z-20` stacking context. Without it, windows rise above the dock (z-40) and menu bar (z-50) after a few dozen clicks.
 - Maximized windows bypass `react-rnd` and render as a `position: fixed` div filling the desktop area (top: 28px, bottom: 80px).
 - Each window is wrapped in a `framer-motion` `motion.div` inside `AnimatePresence`; open/restore use a macOS-style source animation from the matching dock icon or desktop shortcut, close uses a quick 150ms ease-out exit, and minimize uses a classic `genie`-style non-uniform scale/travel animation into the matching icon. `prefers-reduced-motion` collapses all exit/enter to a plain opacity transition.
 - Dock buttons and desktop shortcuts expose `data-window-animation-target` attributes so `WindowRenderer` can resolve the correct icon rectangle at animation time. Dock targets are preferred when present; desktop shortcut targets are used for apps excluded from the dock.
@@ -174,21 +175,63 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 
 #### App window routes (project showcases and About)
 
-App window pages use a **panel-switching sidebar pattern** by default: `"use client"` with `useState` for the active section; sidebar items are `<button>` elements; each section renders a dedicated content panel. The implemented Cloo showcase is the explicit full-window simulation exception. See CONVENTIONS.md for the full pattern spec.
+Project windows and About share a small kit in `src/app/components/WindowContent/`. Each page owns its active section (`useState` plus `useWindowSection` from `View/SiteNavigator`) and passes it to `AppFrame`.
 
-- **`/weather`** — Weather & Wellness (Python/Flask dashboard). Nav: Overview, Features, Tech Stack, Links. Live at `https://weather-and-wellness-dashboard.vercel.app`.
-- **`/glass-atlas`** — Glass Atlas (embeddable Next.js app). Nav: Overview (full-bleed iframe), About, Tech Stack, Links. Live at `https://glassatlas.dev`.
-- **`/pigeoncoop`** — PigeonCoop (Rust/Tauri agent workflow desktop app). Nav: Overview, Features, Tech Stack, Links. In active development, no live URL.
-- **`/buddy`** — buddy (Windows npm CLI + Electron floating pet), publicly available as `@ag9898/buddy` on npm. Nav: Overview (terminal demo + pet sprite), Features, Tech Stack, Links. Two co-located sub-components live alongside the page: `PetSprite.tsx` (CSS spritesheet animation) and `TerminalSimulator.tsx` (auto-play typewriter demo). Sprite asset: `public/buddy/spritesheet.webp` (8 cols × 9 rows WebP, copied from source project). Terminal demo sequences through real CLI commands and emits `onStateChange` to drive the pet's animation state.
-- **`/bfr`** — BFR (solo-built browser fan revival of the mobile RPG Brave Frontier). Nav: Overview, Scaling, Tech Stack, Links — Scaling replaces Features because the launch-week scaling work is the showcase's point. Content lives in the UI-free `src/app/bfr/bfrData.ts` (dated metrics snapshot, invocation series, architecture lanes, links, disclaimer). The page renders no images: metrics tiles, a DOM bar chart, and a DOM request-path diagram stand in for screenshots. Links to `https://rebornbf.com` and the Discord invite; source is private.
-- **`/about`** — About page. Nav: About Aden, My Path, How I Work, Frontend Focus, What I Value. The My Path panel connects Aden's Geomatics Engineering background, full-stack and AI-enabled product work, current GIS Technologist role, and UBC client platform.
-- Content is hardcoded in each route file — no backend, no CMS.
+| File | Responsibility |
+|---|---|
+| `AppFrame.tsx` | Toolbar with the section tabs and one main action, the `win` container, and the window's only scroll container. Tabs become a pop-up menu when the window is too narrow for them |
+| `SectionNav.tsx` | `SourceList` sidebar (from 720px) and `SectionMenu` pop-up, used by Projects and CV |
+| `parts.tsx` | `AppHeader`, `GROUP`, `PageTitle`, `Section`, `Facts`, `Disclosure`, `Route`, `StackList`, `LinkRows`, `CommandLine`, `CopyButton`, button styles |
+| `Screenshot.tsx` | Thumbnail that opens to fill its own window |
+
+`useOpenApp` (`WindowManager/useOpenApp.ts`) opens another app from inside its contents: a window on the desktop, a scroll on the page. Page content and typed data sit beside each page (`bfrData.ts`, `weatherData.ts`, `waypointData.ts`, `pigeonData.ts`, `glassAtlasData.ts`, `buddyData.ts`, `clooData.ts`, `projectsData.ts`). Section ids are a contract with `guideRegistry.ts`; change a label in both places. Words and figures used by both views live in these data files, never in a page or a section.
+
+Each project opens with something of its own to use:
+
+- **`/bfr`**: Overview, Battle, Activity, Scaling, How it's built, Links. `ServicesDiagram` draws the browser, Cloudflare and Supabase and what travels between them; a part or an arrow can be selected, and all the explanations are listed when scripts are off. It uses public names only: no Worker names, preview addresses, function names or cheat detection. `ActivityChart` draws two weeks of BFR's public daily totals (`https://data.rebornbf.com/v1/stats/`), copied in with their date and never fetched live. Scaling keeps the first month as a snapshot dated 22 October 2026, and `BFR_CHANGES` is one dated list of what changed since launch. `MainChanges` shows the few marked `isMain`, `ChangeList` shows them all, and `HostingUsage` draws a month's use against the plan. A result carries a `basis` (measured, estimate or target), left out only where the result isn't a figure: a number that was estimated or aimed for is never shown as measured. `ReplayDemo` is a small seeded model of the server's reward check. `GameplayVideo` plays the clip in `public/bfr/`, which Aden approved on 23 December 2026. It is the only game art shown. The still comes first, and nothing plays or downloads until a visitor asks.
+- **`/weather`**: Overview, Try a task, How a study runs, How it's built, Links. `DigitSpan` is a four-trial sample of the backwards digit span; it stores and sends nothing. Three labs use the platform. `LabList` shows `WEATHER_LABS` as rows, in both views: UBC, Yonsei, and the Interhemispheric Transfer Time (IHTT) lab, whose university and participant numbers haven't been confirmed and stay out. The misokinesia count is the study's total across UBC and Yonsei, never one lab's own, and counts from different studies are never added together. `LabClocks` (Vancouver and Seoul) appears only in the page's opening. Screenshots keep their covered values. Live at `https://ubcpsych.com`.
+- **`/waypoint`**: Overview, What's in it, Design, How it's built, with the phone in a window of its own. See "Waypoint's phone" below.
+- **`/pigeoncoop`**: Overview, Inspector, Features, How it's built, Links. The project is meant to be a game-like workspace for coding agents, which isn't built yet. Lead with that purpose, then say what works today: the session recorder (its DEC-014 and DEC-017). `SessionReplay` is a made-up session that can be scrubbed, labelled as such. `RecordInspector` shows sample records under the project's own field names. Features separates what works in the source from what is planned. The three images in `public/PigeonCoop/` named `*-study.png` and `*-prototype.png` come from the project's repository and must keep their "design study" and "prototype" captions.
+- **`/cloo`**: see below.
+- **`/glass-atlas`**: Live site (a full-size frame), About, Note map, How it's built, Links. `NoteMap` draws the published notes and their links, copied from `/api/note-graph` with the date. `EvidenceGate` shows what the chat does when the notes do or don't cover a question. The site only allows framing from this portfolio's own domains, so the frame is blocked on localhost.
+- **`/buddy`**: Overview, Features, How it's built, Install. The pet stands on a terminal demo; buttons play each agent event, and it can be swapped or resized. `PetSprite` reads `spritesheet.webp` (ragdoll) or `penguin.webp` from `public/buddy/`, both 8 columns by 9 rows.
+- **`/about`**: About Aden, My Path, How I Work, Interface Craft, What I Value. My Path renders work and education from `resume.json`.
+- **`/`**: who Aden is, the seven projects, and skills from `resume.json`. **`/projects`**: a Finder with working search, views, and categories. **`/contact`**: a compose sheet whose Send is a `mailto:` link; nothing is stored or sent by the page.
+- Content is typed data in the repo. No backend, no CMS.
+
+#### Waypoint's phone (`/waypoint`)
+
+Waypoint is a private app. The portfolio frames a separate demo of it with a made-up trip, and never links to the real app or its repository.
+
+| File | Responsibility |
+|---|---|
+| `PhoneBody.tsx` | The phone, drawn in SVG around a 393 by 852 screen: body, camera cut-out and home bar. No maker's logo or name |
+| `WaypointPhone.tsx` | The picture, the demo in its frame, and its buttons. Used by the window (`layout="window"`) and the page (`layout="sheet"`) |
+| `WaypointPhoneWindow.tsx` | The phone's own window: focus coming back, and presses inside the frame |
+| `phoneRequest.ts` | Opening the phone from another window, on a screen or theme if asked |
+| `PhoneThumbnail.tsx` | The phone in the Dock while minimized |
+| `ThemeRow.tsx` | One screen in all four themes. In the window each opens the phone on that theme |
+| `waypointData.ts` | Every word, the demo's address, its screens and themes |
+
+- **Address.** `NEXT_PUBLIC_WAYPOINT_DEMO_URL`, or `http://localhost:3130` in development. With none, the phone steps through the pictures in `public/waypoint/` and nothing offers to start.
+- **Nothing loads first.** The frame is only added after "Try it" on the page, or "Open the phone" in the window. Without an address that button says "See the screens". No preconnect, prefetch or hidden frame may be added for it.
+- **States.** `still`, `loading`, `running`, `failed`. A frame on another address can't be asked whether it worked, and an error page counts as loaded, so the demo reports itself: `postMessage({ source: "waypoint", path, theme })` when it is ready and after each move. Only messages from the demo's own origin and frame are read. Without a report the phone goes back to the picture, 8 seconds after the frame loads or 20 seconds after starting.
+- **Links.** `?frame=1` tells the demo it is inside the phone, and `?theme=` picks a theme. A button replaces the frame instead of changing its address, which would add to the browser's Back.
+- **Frame permissions.** `sandbox` allows scripts, its own origin, forms and new tabs. It can't move this page. The demo decides who may frame it.
+- **Keyboard.** Starting it from the phone moves focus into the frame once it is ready. "Skip past the app" comes before it, and the buttons after.
+- **On a phone,** "Try it" opens the demo in a new tab at full size, without `?frame=1`.
+- **Two windows.** `/waypoint` opens a normal 900 by 600 window to read. Its button opens the phone as a companion window, which starts the app by itself. `useOpenCompanion` puts the phone to the right of the reading, or the left, or moves the reading over to make room. Where both can't fit (below about 1280px) it opens in front, at the right. A second press brings the same phone forward.
+- **Closing and minimizing.** Each window does this on its own. Closing the phone stops the app. A minimized phone stays mounted and `inert`, so the app carries on, and it waits at the end of the Dock past a line, as a minimized window does on a Mac. While open it has no Dock mark. Focus goes into the phone when it opens and back to its button when it closes.
+- **The assistant** opens both windows when the answer points at the `phone` spot, and closes both when asked to close Waypoint.
+- **Changing view** with the phone open goes to the Waypoint sheet. Coming back finds both windows in place, with the app started again.
+
+Pictures are `<screen>-<theme>.webp`, 786 by 1704, taken from the demo with `?frame=1`. Retake all sixteen when its look changes.
 
 #### Cloo showcase (`/cloo`)
 
-- Cloo is the explicit exception to the panel-switching sidebar pattern. Its entire content area is
-  a custom React simulation of the product's multipane workspace, with a separate semantic Project
-  info surface for visitors who do not use terminal commands.
+- Cloo opens on Workspace, a custom React simulation of the product's multipane workspace. Overview,
+  Features, How it's built, and Status are ordinary sections beside it, for visitors who do not use
+  terminal commands. The simulator stays mounted while they are open, so it keeps its state. `AttentionDemo` in Features models the attention queue.
 - `src/app/cloo/clooData.ts` is the typed, UI-free source for project facts, command responses,
   release status, and links. `page.tsx` and `ClooWorkspaceSimulator.tsx` consume it without adding
   independent project claims.
@@ -198,24 +241,84 @@ App window pages use a **panel-switching sidebar pattern** by default: `"use cli
 - A native input owns ordinary command editing only while focused. A scoped `C-b` prefix handler
   implements a truthful subset of Cloo's real keymap; every action also has a button equivalent.
 - Simulator controls are disabled below the desktop breakpoint. Crossing below `md` blurs a focused
-  simulator descendant and closes Project info so its document-level focus trap cannot remain active
-  behind `MobileFallback`.
+  simulator descendant so it cannot take keys while the page view replaces it.
 - The product surface uses named Cloo Storm tokens and remains dark while the outer macOS window
   chrome continues to follow the portfolio theme.
 - The route is registered as a Dock app with a `900x600` default window and wired into
-  `WINDOW_CONTENT`, `DockIconGlyph`, and Projects Finder. It uses the approved
-  `cloo-product.svg` terminal-face mark, becomes the sixth Dock item, and does not receive a desktop
-  shortcut or Get Info entry.
+  `WINDOW_CONTENT`, `AppIcon`, and the Projects window. It is the sixth Dock item and does not
+  receive a desktop shortcut or Get Info entry.
 - Full behavior and truthfulness requirements are canonical in [`CLOO.md`](CLOO.md).
 
 #### CV window (`/cv`)
 
 - `ResumeRenderer` (`src/app/components/CV/ResumeRenderer.tsx`) reads `src/data/resume.json` via a static import and renders all resume sections as styled HTML inside the window.
-- The macOS Preview chrome is preserved: a toolbar row (open-in-tab, download buttons) and a left sidebar showing section names (Summary, Experience, Education, Skills, Projects) as a mini nav.
-- The sidebar section nav is the only interactive sidebar in the CV window; clicking a section name scrolls the main content pane to that section.
+- Around the document: a sidebar of sections that follows the scroll position (a pop-up menu in narrow windows), working zoom from 100% to 200%, and Open PDF and Download at the top right. The résumé itself is not restyled.
 - `/cv/print` is a route handler that returns standalone, parser-safe resume HTML for PDF export. It intentionally bypasses the persistent desktop shell so exported PDFs contain selectable text instead of a rendered desktop screenshot.
 - `public/cv.pdf` is a generated artifact used exclusively for the download and open-in-tab buttons. It is not kept in sync automatically — run `npm run export:cv` to regenerate it after editing `resume.json` (or `npm run publish:resume` to regenerate **and** push the resume to the downstream Waunder app — see *Resume Sync to Waunder* below).
-- Media assets (screenshots and generated diagrams) live under a project-specific folder in `public/` and render within Overview, Features, or Tech Stack using the shared screenshot-lightbox pattern.
+- Media assets (screenshots and generated diagrams) live under a project-specific folder in `public/` and render within Overview, Features, or How it's built through `Screenshot`.
+
+### Two Views
+
+Every address can show the desktop or the page. Rationale: RESOLVED-09.
+
+| File | Responsibility |
+|---|---|
+| `View/viewScript.ts` | Two inline scripts: one sets `html[data-view]` before the first paint, one starts `/bfr` at BFR on the page |
+| `View/viewState.ts` | Reads and changes the view. `useView()` is null on the server and while hydrating, when both views are in the markup |
+| `View/SiteNavigator.tsx` | `switchView`, `openWindow`, Back and Forward, crossing the `md` width, and `useWindowSection`, through which windows report and accept a section |
+| `View/viewTransition.ts` | The window opens out into the page, or the page folds into the window. Skipped with reduced motion |
+| `Page/pagePlaces.ts` | Where each registry section lives on the page. A section missing here is a type error |
+| `Page/pageScroll.ts` | Scrolls to a place, opening folds, and says which place is being read. While a sheet's top is on screen, that is the sheet and not a part of it |
+| `Page/PageView.tsx`, `Page/Opening.tsx`, `Page/sections/` | The page. One file per section, each arranging its own sheet |
+| `Page/Sheet.tsx` | The bounded sheet and what goes in it: account, facts, the interactive piece, folds |
+| `Page/pageParts.tsx` | The page's margins, buttons and links |
+
+- **Which view shows.** The page below `md`, at `/page`, at any address with a `#`, or when it was the last explicit choice (`localStorage`, `portfolio-view`). Otherwise the desktop.
+- **Addresses.** The page lives at `/page#<place>`; the hash follows the reader. `/bfr` and the rest still open windows on the desktop and scroll the page.
+- **Without scripts** `data-view` is missing and CSS shows the page. Controls that need scripts carry `data-needs-scripts` and are hidden.
+- **Previews.** `siteMetadata.ts` builds titles and descriptions from the project data; each project has a small `layout.tsx` for its own. All addresses share one canonical URL, because they serve the same document.
+- **One server document, two views.** Both are rendered on the server and the unused one is dropped after hydration, so avoid ids in shared demos: they would appear twice.
+
+### The Guide (approved, not yet in production)
+
+An assistant that answers for Aden and operates the desktop. A prototype with scripted answers is on `feature/chat-guide`, shown only when `NEXT_PUBLIC_GUIDE_DEMO=1`. Rationale: RESOLVED-07 and RESOLVED-08.
+
+The prototype lives in `src/app/components/Guide/`: `guideRegistry.ts` (apps, sections, spots), `guideActions.ts` (action types and validation), `guidePlacement.ts` (free area beside the pane), `spotlight.ts` (scroll and highlight), `GuideProvider.tsx` (conversation, running actions), `GuidePane.tsx` (interface), and `demoAnswers.ts` (scripted replies, removed once the API is connected). It implements `open`, `compare`, `close`, `tour`, and `view`; `link` is not built yet.
+
+```text
+visitor's message + focused app/section
+        │
+        ▼
+Glass Atlas chat API ──► reply text (streamed) + actions
+        │
+        ▼
+validateAction()  ── unknown app or section? dropped, text still shown
+        │
+        ▼
+runAction() ──► windowReducer (open / resize / close) ──► section request ──► spotlight
+```
+
+**Actions.** The complete set:
+
+| Action | Fields | Effect | Runs by itself |
+|---|---|---|---|
+| `open` | `app`, `section?`, `spot?` | Opens or focuses the window, switches to the section, scrolls to the spot, and highlights it briefly | Yes, at most one per reply |
+| `compare` | `left`, `right`, each `{ app, section? }` | Opens two windows side by side in the space beside the pane | Yes, at most one per reply |
+| `view` | `view` (`desktop` or `page`), `app?`, `section?` | Switches view, landing on the given place, or the matching one | Only when the visitor asked for it, or as the first step of an answer that needs the other view |
+| `close` | `app` | Closes that window | Only when the visitor asked for it |
+| `tour` | `steps[]` of `{ app, section?, spot?, say }` | Opens the first stop and shows Back, Next, and Stop | First stop only |
+| `link` | `id` from the published link list | Shows a button to an external page | Never |
+
+- **Registry.** One typed list of apps, sections, and spots is the source for the guide, the published content file, and validation on both sides. App ids come from `appMetadata.ts`; section ids are the ones the pages already use.
+- **Validation runs twice.** Glass Atlas checks actions before sending them, and the portfolio checks again before running them. Never pass an id from a reply into a selector, route, or URL without a registry lookup.
+- **Section requests.** Pages own their active section. A page opts in with one hook that applies a requested section and otherwise leaves its state alone, so the window's own tabs keep working as before.
+- **Page view (Phase 6).** Every app and section has a matching place on the page. In that view `open` scrolls there, unfolds it if needed and rings it, `compare` goes to the first place and offers the second as a button, and `close` does nothing. The conversation sits above both views, so it survives a switch. `view` is refused with an explanation on screens too small for the desktop.
+- **Placement.** Windows opened by the guide are placed in the free area beside the pane. A window the visitor has already arranged is only moved if the pane would cover it.
+- **Context.** Each message carries the focused app and section, so "what is this built with?" needs no project name.
+- **Timing.** Actions are sent as soon as they are known, before the reply text finishes, so the window opens while the answer is being read.
+- **Handoff.** `/<route>?handoff=<code>` marks the boot sequence complete, opens the pane, exchanges the code for the conversation copy, and removes the code from the address bar. An expired or used code opens an ordinary empty guide.
+- **Phones.** Below `md` the same conversation is a sheet over the bottom half of the page, and `open` scrolls the target into the half above it.
+- **Failure.** If the API cannot be reached, the pane says so and the rest of the desktop is unaffected. If no API address is configured, the guide is not rendered.
 
 ### Theme
 
@@ -276,6 +379,7 @@ App window pages use a **panel-switching sidebar pattern** by default: `"use cli
 | `next-themes` | Theme switching | Yes |
 | `simplex-noise` | Generative wallpaper | Yes |
 | `three` | Cyber Grid wallpaper shader renderer | Yes |
+| Glass Atlas chat API | Answers and actions for the guide | Optional; the site works without it |
 | WebGL2 browser API | Smoke shader wallpaper | Optional with fallback |
 | Waunder (`POST /api/profile/resume`) | Downstream consumer of the resume; `sync:resume` pushes the JSON Resume + PDF/markdown to it. Outbound, on-demand, dev-machine only — not part of the deployed site. | Optional |
 

@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Moon, Mountain, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { APPS } from "../appMetadata";
+import { APPS, getWindowApp } from "../appMetadata";
 import { useWindowManager } from "../WindowManager/WindowManagerProvider";
 import { useWallpaper } from "../Desktop/WallpaperProvider";
 import { PORTFOLIO_LOGO_DARK_SRC } from "../logoAssets";
+import ViewSwitch from "../View/ViewSwitch";
 import { MenuDropdown, MenuEntry } from "./MenuDropdown";
 
 // ─── Portfolio logo ──────────────────────────────────────────────────────────
@@ -183,7 +184,8 @@ export default function MenuBar() {
     return () => clearInterval(interval);
   }, []);
 
-  const isLight = resolvedTheme === "light";
+  // The server cannot know the saved theme, so match its markup until mounted.
+  const isLight = mounted && resolvedTheme === "light";
 
   const timeStr = now
     ? now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
@@ -198,9 +200,8 @@ export default function MenuBar() {
     : "";
 
   // Derive focused app label from window manager state
-  const focusedApp = state.focusedId
-    ? APPS.find((app) => app.id === state.focusedId)
-    : null;
+  const focusedAppId = state.focusedId && getWindowApp(state.focusedId);
+  const focusedApp = APPS.find((app) => app.id === focusedAppId);
   const focusedAppLabel = focusedApp?.label ?? "Finder";
 
   // Focused window entry — used to determine if a focused window is minimized/maximized.
@@ -453,6 +454,8 @@ export default function MenuBar() {
         style={{ color: "var(--color-label-tertiary)" }}
         aria-label="Status icons"
       >
+        <ViewSwitch size="menubar" />
+
         <button
           type="button"
           className="flex h-5 w-5 items-center justify-center rounded text-label-primary hover:bg-[var(--color-control-hover)]"
@@ -477,7 +480,7 @@ export default function MenuBar() {
         <WifiIcon />
         {/* Date — shown once client-side clock is ready */}
         {dateStr && (
-          <span className="ml-1">{dateStr}</span>
+          <span className="ml-1 hidden min-[900px]:inline">{dateStr}</span>
         )}
         {/* Live clock — tabular-nums for stable width */}
         {timeStr && (

@@ -9,39 +9,42 @@ showcase in this repository.
 ## Status And Truthfulness
 
 - The typed content layer, approved brand assets, accessible command pane, bounded multipane
-  controls, responsive workspace state, full-window composition, Project info surface, route,
-  sixth Dock item, and Projects Finder entry are implemented.
+  controls, responsive workspace state, project sections, route, sixth Dock item, and Projects
+  entry are implemented.
 - Cloo is a public, MIT-licensed, Linux x64 pre-alpha terminal multiplexer written in Rust.
 - The runtime has a functional daemon, persistent sessions, attached clients, panes, tabs, input,
   resize, copy mode, and agent-workspace foundations. Its M9 work is aligning the live attached UI
   with the approved high-fidelity handoff.
 - Approved Cloo handoff images are target visuals, not captures of the current sparse renderer.
 - The browser experience must be labelled **Interactive product simulation** and **Pre-alpha**. It
-  must not imply that it is a live Cloo process, a released npm package, or the shipped M9 renderer.
-- The public source link is `https://github.com/AG9898/cloo`. Do not add npm or crates.io install
-  links until the Cloo repository documents a real supported release.
+  must not imply that it is a live Cloo process or the shipped M9 renderer.
+- The public source link is `https://github.com/AG9898/cloo`. Version 0.0.4 has been on npm as
+  `clooterminal` since 4 August 2026, so the install command may be shown with the pre-alpha label.
+  Don't add a crates.io link: it hasn't been published there.
 
 ---
 
 ## Product Shape
 
-`/cloo` is intentionally exempt from the portfolio's standard four-panel project showcase. The
-entire app content area reproduces a small Cloo workspace so the project demonstrates its own
-interaction model instead of placing another case study inside a Notes-style sidebar.
+`/cloo` uses the same `AppFrame` as the other projects, with five sections: Workspace, Overview,
+Features, How it's built, and Status. It opens on Workspace, which reproduces a small Cloo workspace
+so the project demonstrates its own interaction model. The simulator stays mounted while another
+section is open, so a visitor returns to the panes they left.
 
-The initial view contains:
+The Workspace section contains:
 
 - A session-aware tab row.
 - One focused, fully framed shell pane using Cloo's Storm theme.
 - A first-use hint for `help` and the `C-b` prefix.
 - A compact status row with session, tab, attention, and prefix information.
-- A persistent **Project info** control that opens semantic Overview, Features, Tech Stack, Status,
-  and GitHub content without requiring terminal knowledge.
-- A visible simulation disclosure that remains available after the initial transcript scrolls.
+- A line above the workspace that calls it an interactive product simulation, says Cloo is pre-alpha,
+  and links to the Overview. It stays visible after the initial transcript scrolls.
 
-The Project info surface and terminal commands present the same canonical facts from the typed,
-UI-free `clooData.ts` module. It exports project, status, feature, stack, architecture, brand-asset,
-link, finite-command, and initial-transcript data. `CLOO_COMMANDS` is a compile-time complete record
+The Overview opens with a small drawing of the central idea: closing the window while the background
+process keeps counting. It is labelled as drawn for the page, with made-up tasks.
+
+The sections and terminal commands present the same canonical facts from the typed,
+UI-free `clooData.ts` module. It exports project, status, feature, stack, architecture, link, finite-command, and initial-transcript data. `CLOO_COMMANDS` is a compile-time complete record
 over `ClooCommandName`; command results are declarative text, link, clear, or reset descriptors, not
 executable behavior. The page component must not introduce separate project copy.
 
@@ -90,7 +93,7 @@ prefix and only the immediately following supported key is consumed by the works
 |---|---|
 | `C-b %` | Split the focused pane vertically |
 | `C-b "` | Split the focused pane horizontally |
-| `C-b h/j/k/l` or arrow | Move focus to a neighboring pane |
+| `C-b h/j/k/l` | Move focus to a neighboring pane |
 | `C-b z` | Toggle zoom for the focused pane |
 | `C-b c` | Create a tab |
 | `C-b n/p` | Select next/previous tab |
@@ -102,7 +105,8 @@ most four tabs and four panes per tab so the demo stays legible and deterministi
 prefix keys show a concise hint and return keyboard ownership to the focused input.
 
 Every prefix action also needs a labelled clickable control in Help or a compact command surface so
-touch and assistive-technology users can reach it without synthesizing key chords.
+touch and assistive-technology users can reach it without synthesizing key chords. Controls for
+moving between panes or tabs, and for zoom, appear once there is a second pane or tab.
 
 ---
 
@@ -117,8 +121,8 @@ touch and assistive-technology users can reach it without synthesizing key chord
   primary/default/muted text, and semantic success/warning/error/info roles.
 - Never use color alone for focus or attention. Keep the `>` focus marker and `!`, `*`, or `x` state
   glyph where those states appear.
-- Use the approved `cloo-product.svg` terminal-face mark for the Dock icon. Use the command mark only
-  for compact supporting UI. Source SVG masters come from
+- The app icon is part of the portfolio's own icon set (see [`styling.md`](styling.md)). The approved
+  Cloo brand marks are kept for uses that need the product's logo. Source SVG masters come from
   `/home/ag9898/projects/cloo/docs/assets/brand/` and portfolio copies live under `public/cloo/`.
 - Motion may clarify split, focus, zoom, detach, and overlays, but must be short, interruptible, and
   removed or simplified under reduced motion.
@@ -137,8 +141,7 @@ touch and assistive-technology users can reach it without synthesizing key chord
   click/tap enters the prompt there.
 - The hidden desktop remains mounted below the portfolio's `md` breakpoint. The simulator must not
   type, animate, or steal focus while its desktop surface is hidden. The simulator disables its
-  controls and blurs focused descendants at that breakpoint; an open Project info dialog closes and
-  removes its document-level focus trap before the mobile fallback takes keyboard ownership.
+  controls and blurs focused descendants at that breakpoint.
 - Minimized windows are unmounted by the current window renderer. Restoring Cloo may reset the local
   simulator unless a later product decision explicitly requires persistence across minimize.
 - Cloo is promoted into the Dock as its sixth app and does not render as a desktop shortcut. It is
@@ -165,9 +168,11 @@ touch and assistive-technology users can reach it without synthesizing key chord
 
 | Path | Responsibility |
 |---|---|
-| `src/app/cloo/page.tsx` | Implemented client page shell, persistent simulation disclosure, and keyboard-contained Project info surface |
+| `src/app/cloo/page.tsx` | Sections, simulation disclosure, and page content |
 | `src/app/cloo/clooData.ts` | Typed project facts, commands, status, links, brand metadata, and initial transcript data |
 | `src/app/cloo/ClooWorkspaceSimulator.tsx` | Deterministic bounded tabs, panes, transcripts, prefix controls, detach state, and container-responsive rendering |
+| `src/app/cloo/DetachDemo.tsx` | The close-the-window drawing on the Overview |
+| `src/app/cloo/AttentionDemo.tsx` | The attention queue model in Features, with made-up panes and Cloo's own marks and keys |
 | `public/cloo/` | Byte-for-byte copies of the four approved full-color Cloo brand masters |
 | Shell registries | Implemented route, window, sixth Dock icon, and Projects Finder integration |
 

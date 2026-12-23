@@ -33,7 +33,7 @@ There is no configured unit or end-to-end test framework yet.
 Not covered yet:
 - Unit tests for reducer behavior.
 - End-to-end interaction tests for window dragging, snapping, minimizing, and route focus.
-- Visual regression tests for desktop shell and mobile fallback.
+- Visual regression tests for the desktop and the page view.
 - Automated accessibility tests (axe-core or similar) for focus ring visibility, aria attributes, and keyboard operability.
 
 ---
@@ -48,7 +48,7 @@ Run manually when shell chrome changes:
 - [ ] Tab to theme toggle button — focus ring visible; Enter toggles theme.
 - [ ] Open a window; Tab to traffic lights — close, minimize, maximize each receive a visible outline ring.
 - [ ] Right-click (or keyboard activate) the green traffic light — snap context menu opens, first enabled item is focused; ArrowDown/Up navigates; Escape closes.
-- [ ] Confirm screen reader announces window title on focus (role="dialog" aria-modal="true" aria-label).
+- [ ] Confirm screen reader announces window title on focus (role="dialog" aria-label, without aria-modal).
 
 ---
 
@@ -62,13 +62,48 @@ Run manually when the desktop shell startup overlay changes:
 - [ ] Refreshing after completion in the same tab skips the startup sequence.
 - [ ] Direct entry to a route such as `/projects` still opens the matching window under the overlay.
 - [ ] Reduced-motion mode keeps the same phases with fade-only/shortened motion.
-- [ ] Small viewports still render the mobile fallback instead of the desktop startup sequence.
+- [ ] Small viewports, and links that open the page, skip the startup sequence. Switching to the desktop from there does not play it.
 
 ---
 
 ## Test File Inventory
 
 *(No test files yet — add rows when a test suite is introduced.)*
+
+---
+
+## Guide Checklist
+
+Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
+
+- [ ] Every app and section in the registry opens from a typed request, at the right section.
+- [ ] A window opened by the guide does not sit under the pane.
+- [ ] "What is this built with?" answers for the focused window.
+- [ ] Two windows open side by side when a comparison is asked for.
+- [ ] A tour opens its first stop, then moves only on Next or Back; Stop ends it and leaves windows open.
+- [ ] An action naming an unknown app or section is ignored and the reply still shows.
+- [ ] Typing focus stays in the message box after an action.
+- [ ] `?handoff=` skips the boot sequence, shows the carried conversation, and disappears from the address bar.
+- [ ] With the API blocked, the rest of the desktop works and the pane explains itself.
+- [ ] On the page and on a phone, actions scroll to the right section and ring the right spot, and the input does not trigger zoom.
+- [ ] Reduced motion: no smooth scrolling, no pulsing spotlight.
+
+---
+
+## Page View Checklist
+
+- [ ] At 360, 390, 768, 1024, 1440 and 1920px, light and dark: nothing scrolls sideways, and text is at least 4.5:1, including the name over the wallpaper.
+- [ ] From every window, Page lands on its section. From every section, Desktop opens its window at the matching tab. Back returns to the same line.
+- [ ] `/page#bfr-stack`, `/#weather` and a reload open the page at that place. `/bfr` opens the window on a computer and the section on a phone.
+- [ ] A chosen view is remembered. Narrowing below 768px shows the page at the same content, and widening brings the desktop back.
+- [ ] With scripts off, every address shows the whole page, and no control is left that does nothing.
+- [ ] With reduced motion, switching and scrolling are instant and the cat is still.
+- [ ] Every guide request works on the desktop, the page and a phone. What it points at is not under the pane or the sheet, and the conversation survives a switch.
+- [ ] Changing a figure in a data file changes both views.
+- [ ] The assistant's button covers no text or control while reading, at any width, and Contact can be read above the open pane.
+- [ ] At 1440px, a closed project sheet is about one screen tall.
+- [ ] Filling a project's `why` puts it first in the account; clearing it leaves no gap.
+- [ ] No money amount and no phone number appears in either view, apart from the made-up trip in Waypoint's pictures.
 
 ---
 
@@ -86,26 +121,60 @@ Run manually after any window manager change:
 
 ---
 
+## Window Contents Checklist
+
+Run at 1000, 900, 780, 460 and 340px of window width, in both themes:
+
+- [ ] Every section is reachable, by tabs or by the pop-up menu.
+- [ ] Exactly one element scrolls vertically, and nothing scrolls or spills sideways.
+- [ ] Text meets 4.5:1 against what is behind it.
+- [ ] Tab reaches every control with a visible ring; arrow keys move between tabs.
+- [ ] A screenshot opens to fill its window, and Escape returns focus to it.
+- [ ] The interactive panes work by mouse and keyboard at 340px: BFR's services diagram and activity chart, the digit span sample, PigeonCoop's inspector, the note map, Cloo's attention queue, and buddy's pet and size controls.
+- [ ] Dated figures still show their date, and samples are labelled as samples.
+- [ ] Reduced motion: the pet, terminal, and Cloo drawing are still, and say the same thing.
+
+---
+
+## Waypoint Phone Checklist
+
+At 340, 390, 768, 1024, 1440 and 1920px, light and dark, on the page and in the phone's window:
+
+- [ ] Nothing is requested from the demo's address before "Try it" or "Open the phone".
+- [ ] Started: the app fills the screen exactly, the buttons follow where it is, and Start over returns to Today.
+- [ ] With the demo stopped: the picture comes back with a message and Try again.
+- [ ] A production build without an address: no "Try it", the window's button says "See the screens", the pictures change by screen and theme, and `localhost` is nowhere in the built files.
+- [ ] The page scrolls with the pointer over the phone. Tab goes into the frame, out the other side, and "Skip past the app" passes it.
+- [ ] The two windows open, close, minimize and come forward in any order, at 768, 1024, 1366 by 768, 1440 and 1920. The phone never covers the reading where both fit, never leaves the screen, and is never opened twice.
+- [ ] A minimized phone waits at the end of the Dock and comes back with the app still running. Closing it stops the app.
+- [ ] Focus goes into the phone when it opens and back to its button when it closes.
+- [ ] Switching to the page and back with the phone open works.
+- [ ] On a phone, "Try it" opens a new tab without `?frame=1`.
+- [ ] The phone's window opens clear of the dock on screens 768 and 900px high.
+- [ ] No picture or word gives the app's address, its repository, a real date or traveller, or a price source.
+
+---
+
 ## Cloo Showcase Checklist
 
 Run manually when the implemented `/cloo` showcase or its shell integration changes:
 
 - [ ] Direct `/cloo` entry opens exactly one centered `900x600` Cloo window and preserves the desktop shell.
 - [ ] Opening Cloo on a desktop/fine-pointer layout focuses the command input, shows a visible ready-to-type hint, and accepts `help` immediately; coarse-pointer layouts require a deliberate tap.
-- [ ] The window and Project info surface clearly identify the experience as an interactive product simulation and Cloo as pre-alpha.
+- [ ] The Workspace and Status sections clearly identify the experience as an interactive product simulation and Cloo as pre-alpha.
 - [ ] `help`, `about`, `features`, `stack`, `architecture`, `status`, `github`, `clear`, and `reset` return deterministic local results; unknown input is rendered as text and cannot execute code or network requests.
 - [ ] `github` adds a normal `https://github.com` link without navigating automatically; repeated commands retain no more than 80 transcript entries, 30 history entries, or 120 input characters.
 - [ ] Up/Down history, Tab completion, text selection, copy, IME input, and focused-input `Ctrl+L` clearing work without document-wide keyboard capture.
 - [ ] Each completed command produces one concise polite live-region update; transcript rendering does not announce output character by character.
 - [ ] Supported `C-b` split, focus, zoom, tab, and detach actions match [`CLOO.md`](CLOO.md); unsupported prefix keys recover cleanly.
-- [ ] Every prefix action, Project info section, reset, GitHub link, and reattach action is reachable through ordinary labelled controls.
+- [ ] Every prefix action, section, reset, GitHub link, and reattach action is reachable through ordinary labelled controls.
 - [ ] A fifth pane or fifth tab is rejected with a concise limit hint; directional movement never leaves focus pointing at a missing pane.
 - [ ] Detach and reattach preserve tabs, panes, transcripts, focus, and zoom; reset restores the documented one-tab, one-pane initial workspace.
 - [ ] Resize toward `320x200` keeps the focused pane, status, commands, and recovery controls usable without unreadable fixed-width panes.
 - [ ] Reduced motion removes automatic typing and simplifies layout motion without hiding state changes.
-- [ ] Below `md`, the hidden desktop simulator does not type, animate, autofocus, or consume keys behind MobileFallback; resizing with Project info open closes its focus trap.
+- [ ] Below `md`, the hidden desktop simulator does not type, animate, autofocus, or consume keys behind the page view.
 - [ ] Light and dark portfolio themes preserve themed macOS chrome while the Cloo product surface remains intentionally dark.
-- [ ] Cloo appears once as the sixth Dock app using the approved terminal-face product mark; magnification, tooltip, open indicator, click-to-open/focus/restore, and source animation work, and no Cloo desktop shortcut or Get Info entry appears.
+- [ ] Cloo appears once as the sixth Dock app with its app icon; magnification, tooltip, open indicator, click-to-open/focus/restore, and source animation work, and no Cloo desktop shortcut or Get Info entry appears.
 
 ---
 
@@ -113,5 +182,5 @@ Run manually when the implemented `/cloo` showcase or its shell integration chan
 
 - If a test framework is added, document it here and add a `npm run test` script.
 - Prioritize unit tests for window reducer behavior before testing animation details.
-- Prefer behavior-level browser tests for desktop shell workflows: open app, focus app, minimize, restore, close, direct URL entry, and mobile fallback.
+- Prefer behavior-level browser tests for desktop shell workflows: open app, focus app, minimize, restore, close, direct URL entry, and switching to the page view.
 - Keep visual tests tolerant of animation timing unless the test is explicitly about motion behavior.

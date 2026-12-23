@@ -66,11 +66,14 @@ export default function ResumeRenderer() {
         </section>
       ) : null}
 
-      <section id="experience" className="scroll-mt-4">
+      <section id="experience" data-guide-spot="experience" className="scroll-mt-4">
         <SectionTitle>Professional Experience</SectionTitle>
         <div className="mt-2 space-y-3 print:mt-1.5 print:space-y-2">
-          {work.map((job) => (
-            <div key={`${job.name}-${job.position}-${job.startDate}`}>
+          {work.map((job, index) => (
+            <div
+              key={`${job.name}-${job.position}-${job.startDate}`}
+              data-guide-spot={index === 0 ? "current-role" : undefined}
+            >
               <div className="flex justify-between gap-3">
                 <p>
                   <span className="font-bold">{job.position}</span>
@@ -98,7 +101,7 @@ export default function ResumeRenderer() {
         </div>
       </section>
 
-      <section id="education" className="scroll-mt-4">
+      <section id="education" data-guide-spot="education" className="scroll-mt-4">
         <SectionTitle>Education</SectionTitle>
         <div className="mt-2 space-y-2 print:mt-1.5 print:space-y-1.5">
           {education.map((school) => (
@@ -133,7 +136,7 @@ export default function ResumeRenderer() {
         </div>
       </section>
 
-      <section id="projects" className="scroll-mt-4">
+      <section id="projects" data-guide-spot="projects" className="scroll-mt-4">
         <SectionTitle>Projects</SectionTitle>
         <div className="mt-2 space-y-3 print:mt-1.5 print:space-y-2">
           {projects.map((project) => {
@@ -161,7 +164,7 @@ export default function ResumeRenderer() {
           })}
         </div>
       </section>
-      <section id="skills" className="scroll-mt-4">
+      <section id="skills" data-guide-spot="skills" className="scroll-mt-4">
         <SectionTitle>Technical Skills</SectionTitle>
         <ul className="mt-2 list-disc space-y-1 pl-5 print:mt-1.5 print:space-y-0.5">
           {skills.map((skillGroup) => (

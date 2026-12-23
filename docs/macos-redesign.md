@@ -286,7 +286,7 @@ macOS desktop UX does not translate to mobile. Two options:
 - **Option A**: Show a styled "This experience is designed for desktop" message on small screens with a link to a simplified mobile view
 - **Option B**: Detect viewport and render a conventional responsive layout instead
 
-Current implementation uses Option A at small viewports: the desktop shell is hidden below the `md` breakpoint and `MobileFallback` renders a deliberate full-screen fallback with the wallpaper, CV access, and the same dark/light theme toggle. Tablet and larger viewports keep the full desktop shell.
+Current implementation uses Option B: below the `md` breakpoint the page view renders the same content as one scrolling portfolio. Larger screens start on the desktop and can switch. See RESOLVED-09 in [`DECISIONS.md`](DECISIONS.md).
 
 ---
 

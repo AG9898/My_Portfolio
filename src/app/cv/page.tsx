@@ -1,18 +1,15 @@
 "use client";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  ExternalLink,
-  Search,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Download, ZoomIn, ZoomOut } from "lucide-react";
 import ResumeRenderer from "@/app/components/CV/ResumeRenderer";
+import { MAIN_BUTTON, PUSH_BUTTON } from "@/app/components/WindowContent/parts";
+import { useWindowSection } from "@/app/components/View/SiteNavigator";
+import { SectionMenu, SourceList } from "@/app/components/WindowContent/SectionNav";
 
 const PDF_URL = "/cv.pdf";
-const SECTION_NAV = [
+
+const SECTIONS = [
   { id: "contact", label: "Contact" },
   { id: "experience", label: "Experience" },
   { id: "education", label: "Education" },
@@ -20,103 +17,125 @@ const SECTION_NAV = [
   { id: "skills", label: "Technical Skills" },
 ] as const;
 
+type CvSection = (typeof SECTIONS)[number]["id"];
+
+const ZOOM_STEPS = [1, 1.2, 1.4, 1.7, 2] as const;
+const SCROLL_MARGIN = 16;
+
 export default function CV() {
-  const scrollToSection = (id: (typeof SECTION_NAV)[number]["id"]) => {
-    const section = document.getElementById(id);
-    section?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<CvSection>("contact");
+  const [zoomStep, setZoomStep] = useState(1);
+  const zoom = ZOOM_STEPS[zoomStep];
+
+  function getOffset(id: CvSection) {
+    const scroller = scrollerRef.current;
+    const section = scroller?.querySelector(`#${id}`);
+    if (!scroller || !section) return null;
+    return (
+      section.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top +
+      scroller.scrollTop
+    );
+  }
+
+  function goTo(id: CvSection) {
+    const offset = getOffset(id);
+    if (offset === null) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scrollerRef.current?.scrollTo({
+      top: offset - SCROLL_MARGIN,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }
+
+  function updateActive() {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    if (scroller.scrollTop === 0) {
+      setActive("contact");
+      return;
+    }
+    // The last section is often too short to reach the top.
+    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) {
+      setActive(SECTIONS[SECTIONS.length - 1].id);
+      return;
+    }
+    const line = scroller.scrollTop + scroller.clientHeight / 4;
+    const passed = SECTIONS.filter((section) => (getOffset(section.id) ?? Infinity) <= line);
+    setActive(passed[passed.length - 1]?.id ?? "contact");
+  }
+
+  useEffect(updateActive, [zoom]);
+  useWindowSection("cv", active, (section) => goTo(section as CvSection));
 
   return (
-    <div className="flex h-full min-h-0 bg-window text-label-primary">
-      <aside className="hidden w-40 shrink-0 border-r border-glass-edge bg-chrome/70 p-3 md:block">
-        <div className="mb-3 text-[11px] font-medium uppercase text-label-secondary">
-          Sections
-        </div>
-        <div className="rounded-lg border border-glass-edge bg-window p-2 shadow-[0_8px_28px_rgba(0,0,0,0.2)]">
-          <nav aria-label="CV sections" className="space-y-1">
-            {SECTION_NAV.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => scrollToSection(section.id)}
-                className="w-full rounded-md px-2 py-1.5 text-left text-[12px] text-label-secondary transition hover:bg-[var(--color-control-hover)] hover:text-label-primary focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                {section.label}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </aside>
-
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="glass-chrome flex h-10 shrink-0 items-center gap-1 border-b border-glass-edge px-3">
-          <div className="flex h-7 items-center rounded-md border border-glass-edge bg-window">
-            <button
-              type="button"
-              className="flex h-7 w-7 items-center justify-center text-label-secondary hover:bg-[var(--color-control-hover)]"
-              aria-label="Previous page"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <div className="h-4 w-px bg-glass-edge" />
-            <button
-              type="button"
-              className="flex h-7 w-7 items-center justify-center text-label-secondary hover:bg-[var(--color-control-hover)]"
-              aria-label="Next page"
-            >
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="ml-2 flex h-7 items-center rounded-md border border-glass-edge bg-window">
-            <button
-              type="button"
-              className="flex h-7 w-7 items-center justify-center text-label-secondary hover:bg-[var(--color-control-hover)]"
-              aria-label="Zoom out"
-            >
-              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <div className="h-4 w-px bg-glass-edge" />
-            <button
-              type="button"
-              className="flex h-7 w-7 items-center justify-center text-label-secondary hover:bg-[var(--color-control-hover)]"
-              aria-label="Zoom in"
-            >
-              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="ml-auto hidden h-7 w-full max-w-44 items-center gap-2 rounded-md border border-glass-edge bg-window px-2 text-[12px] text-label-secondary sm:flex">
-            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">Aden Guo CV</span>
-          </div>
-
-          <a
-            href={PDF_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-label-secondary hover:bg-[var(--color-control-hover)]"
-            aria-label="Open CV in new tab"
+    <div className="win-container relative flex h-full flex-col overflow-hidden bg-paper text-ink">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-rule bg-bar px-3">
+        <SectionMenu
+          label="Go to section"
+          sections={SECTIONS}
+          active={active}
+          onSelect={goTo}
+          className="win-lg:hidden"
+        />
+        <div role="group" aria-label="Zoom" className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setZoomStep((step) => step - 1)}
+            disabled={zoomStep === 0}
+            aria-label="Zoom out"
+            className={`${PUSH_BUTTON} disabled:opacity-40`}
           >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-          <a
-            href={PDF_URL}
-            download
-            className="flex h-7 w-7 items-center justify-center rounded-md text-label-secondary hover:bg-[var(--color-control-hover)]"
-            aria-label="Download CV"
+            <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <span
+            className="hidden w-11 text-center text-[12px] tabular-nums text-ink-soft win-sm:block"
+            aria-live="polite"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setZoomStep((step) => step + 1)}
+            disabled={zoomStep === ZOOM_STEPS.length - 1}
+            aria-label="Zoom in"
+            className={`${PUSH_BUTTON} disabled:opacity-40`}
+          >
+            <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
 
-        {/* `relative` is load-bearing: the resume contains an `sr-only`
-            (position: absolute) line, which would otherwise resolve against the
-            window content area and add its own scrollbar there. */}
-        <section className="relative min-h-0 flex-1 overflow-auto bg-chrome p-3 sm:p-5">
-          <ResumeRenderer />
-        </section>
-      </main>
+        <a
+          href={PDF_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open the PDF in a new tab"
+          className={`${PUSH_BUTTON} ml-auto`}
+        >
+          <span className="hidden win-md:inline">Open PDF</span>
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+        <a href={PDF_URL} download aria-label="Download the PDF" className={MAIN_BUTTON}>
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden win-md:inline">Download</span>
+        </a>
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        <SourceList label="CV sections" sections={SECTIONS} active={active} onSelect={goTo} />
+        {/* `relative` is load-bearing: it keeps absolutely positioned text inside
+            the résumé from adding a second scrollbar to the window. */}
+        <div
+          ref={scrollerRef}
+          onScroll={updateActive}
+          className="relative min-w-0 flex-1 overflow-y-auto bg-paper-raised p-3 win-md:p-5"
+        >
+          <div style={{ zoom }}>
+            <ResumeRenderer />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

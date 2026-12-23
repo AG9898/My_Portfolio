@@ -89,6 +89,8 @@ type WorkspaceAction =
 
 interface PrefixControl {
   label: string
+  /** Fits on the control row. */
+  shortLabel: string
   keyLabel: string
   action: WorkspaceAction
 }
@@ -96,56 +98,67 @@ interface PrefixControl {
 const PREFIX_CONTROLS: readonly PrefixControl[] = [
   {
     label: "Split pane vertically",
+    shortLabel: "Split right",
     keyLabel: "C-b %",
     action: { type: "split", direction: "vertical" },
   },
   {
     label: "Split pane horizontally",
+    shortLabel: "Split down",
     keyLabel: 'C-b "',
     action: { type: "split", direction: "horizontal" },
   },
   {
     label: "Focus pane left",
-    keyLabel: "C-b h / left",
+    shortLabel: "Left",
+    keyLabel: "C-b h",
     action: { type: "focus", direction: "left" },
   },
   {
     label: "Focus pane down",
-    keyLabel: "C-b j / down",
+    shortLabel: "Down",
+    keyLabel: "C-b j",
     action: { type: "focus", direction: "down" },
   },
   {
     label: "Focus pane up",
-    keyLabel: "C-b k / up",
+    shortLabel: "Up",
+    keyLabel: "C-b k",
     action: { type: "focus", direction: "up" },
   },
   {
     label: "Focus pane right",
-    keyLabel: "C-b l / right",
+    shortLabel: "Right",
+    keyLabel: "C-b l",
     action: { type: "focus", direction: "right" },
   },
   {
     label: "Toggle focused pane zoom",
+    shortLabel: "Zoom",
     keyLabel: "C-b z",
     action: { type: "toggleZoom" },
   },
   {
     label: "Create tab",
+    shortLabel: "New tab",
     keyLabel: "C-b c",
     action: { type: "createTab" },
   },
   {
     label: "Select previous tab",
+    shortLabel: "Previous tab",
     keyLabel: "C-b p",
     action: { type: "cycleTab", direction: "previous" },
   },
   {
     label: "Select next tab",
+    shortLabel: "Next tab",
     keyLabel: "C-b n",
     action: { type: "cycleTab", direction: "next" },
   },
   {
     label: "Detach simulated client",
+    shortLabel: "Detach",
     keyLabel: "C-b d",
     action: { type: "detach" },
   },
@@ -176,7 +189,7 @@ function createInitialWorkspace(): WorkspaceState {
     activeTabId: "tab-1",
     detached: false,
     prefixArmed: false,
-    notice: "Ready. Type help or press C-b for workspace controls.",
+    notice: "Ready",
     nextPaneNumber: 2,
     nextTabNumber: 2,
   }
@@ -460,13 +473,9 @@ function getPrefixAction(key: string): WorkspaceAction | null {
     "%": { type: "split", direction: "vertical" },
     '"': { type: "split", direction: "horizontal" },
     h: { type: "focus", direction: "left" },
-    ArrowLeft: { type: "focus", direction: "left" },
     j: { type: "focus", direction: "down" },
-    ArrowDown: { type: "focus", direction: "down" },
     k: { type: "focus", direction: "up" },
-    ArrowUp: { type: "focus", direction: "up" },
     l: { type: "focus", direction: "right" },
-    ArrowRight: { type: "focus", direction: "right" },
     z: { type: "toggleZoom" },
     c: { type: "createTab" },
     n: { type: "cycleTab", direction: "next" },
@@ -808,6 +817,14 @@ export default function ClooWorkspaceSimulator() {
     })
   }
 
+  // Moving between panes or tabs only makes sense once there is a second one.
+  function isUseful({ action }: PrefixControl) {
+    if (action.type === "focus" || action.type === "toggleZoom") {
+      return activeTab.panes.length > 1
+    }
+    return action.type !== "cycleTab" || workspace.tabs.length > 1
+  }
+
   const paneGridClass =
     activeTab.panes.length <= 1 || isNarrow || activeTab.zoomedPaneId
       ? "grid-cols-1 grid-rows-1"
@@ -830,11 +847,11 @@ export default function ClooWorkspaceSimulator() {
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <div>
             <p className="text-sm font-semibold text-cloo-warning">
-              ! Simulated client detached
+              ! Detached
             </p>
             <p className="mt-2 max-w-md text-xs leading-relaxed text-cloo-muted">
-              Tabs, panes, transcripts, focus, and zoom are preserved locally. No
-              live process or network session is running.
+              This window has let go of the session. In Cloo, the programs in it would
+              still be running. Reattach and everything is where you left it.
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
@@ -867,11 +884,11 @@ export default function ClooWorkspaceSimulator() {
       ) : (
         <>
           <div
-            className="flex h-8 shrink-0 items-end gap-1 overflow-x-auto border-b border-cloo-border bg-cloo-surface px-2 pt-1"
+            className="flex h-8 shrink-0 items-end gap-1 overflow-x-auto border-b border-cloo-border bg-cloo-surface px-2 pt-1 [scrollbar-width:none]"
             role="tablist"
             aria-label="Workspace tabs"
           >
-            <span className="mb-1.5 mr-1 shrink-0 text-[10px] font-semibold text-cloo-accent">
+            <span className="mb-1.5 mr-1 shrink-0 text-[11px] font-semibold text-cloo-accent">
               session: portfolio
             </span>
             {workspace.tabs.map((tab, index) => {
@@ -908,10 +925,10 @@ export default function ClooWorkspaceSimulator() {
           </div>
 
           <div
-            className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-cloo-border bg-cloo-raised px-2"
+            className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 border-b border-cloo-border bg-cloo-raised px-2 py-1.5"
             aria-label="Clickable Cloo prefix controls"
           >
-            {PREFIX_CONTROLS.map((control) => (
+            {PREFIX_CONTROLS.filter(isUseful).map((control) => (
               <button
                 key={control.keyLabel}
                 type="button"
@@ -921,9 +938,9 @@ export default function ClooWorkspaceSimulator() {
                 onClick={() =>
                   performWorkspaceAction(control.action, control.label)
                 }
-                className="shrink-0 rounded border border-cloo-border bg-cloo-surface px-1.5 py-0.5 text-[10px] text-cloo-text hover:border-cloo-accent hover:text-cloo-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cloo-accent disabled:pointer-events-none"
+                className="shrink-0 rounded border border-cloo-border bg-cloo-surface px-2 py-0.5 text-[11px] text-cloo-text hover:border-cloo-accent hover:text-cloo-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cloo-accent disabled:pointer-events-none"
               >
-                {control.keyLabel}
+                {control.shortLabel}
               </button>
             ))}
             <button
@@ -933,7 +950,7 @@ export default function ClooWorkspaceSimulator() {
                 restoreInitialWorkspace()
                 announce("Simulated workspace reset to its initial state.")
               }}
-              className="shrink-0 rounded border border-cloo-border bg-cloo-surface px-1.5 py-0.5 text-[10px] text-cloo-text hover:border-cloo-accent hover:text-cloo-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cloo-accent disabled:pointer-events-none"
+              className="shrink-0 rounded border border-cloo-border bg-cloo-surface px-2 py-0.5 text-[11px] text-cloo-text hover:border-cloo-accent hover:text-cloo-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cloo-accent disabled:pointer-events-none"
             >
               Reset
             </button>
@@ -975,7 +992,7 @@ export default function ClooWorkspaceSimulator() {
                   }`}
                 >
                   <header
-                    className={`flex h-6 shrink-0 items-center justify-between border-b px-2 text-[10px] ${
+                    className={`flex h-6 shrink-0 items-center justify-between border-b px-2 text-[11px] ${
                       focused
                         ? "border-cloo-accent bg-cloo-raised"
                         : "border-cloo-border bg-cloo-surface"
@@ -1059,7 +1076,7 @@ export default function ClooWorkspaceSimulator() {
                       <button
                         type="submit"
                         disabled={!isDesktopVisible}
-                        className="rounded border border-cloo-border bg-cloo-raised px-2 py-0.5 text-[10px] font-semibold text-cloo-primary hover:border-cloo-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cloo-accent disabled:pointer-events-none"
+                        className="rounded border border-cloo-border bg-cloo-raised px-2 py-0.5 text-[11px] font-semibold text-cloo-primary hover:border-cloo-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cloo-accent disabled:pointer-events-none"
                       >
                         Run
                       </button>
@@ -1072,7 +1089,7 @@ export default function ClooWorkspaceSimulator() {
         </>
       )}
 
-      <footer className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-cloo-border bg-cloo-surface px-2 text-[10px] font-semibold">
+      <footer className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-cloo-border bg-cloo-surface px-2 text-[11px] font-semibold">
         <span className="min-w-0 truncate text-cloo-primary">
           portfolio &gt; {workspace.tabs.findIndex((tab) => tab.id === activeTab.id) + 1}:
           {activeTab.label} | {focusedPane.label}

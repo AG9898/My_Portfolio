@@ -33,7 +33,7 @@
 
 ## Open Decisions
 
-*(No open decisions currently.)*
+No open decisions.
 
 ---
 
@@ -130,3 +130,96 @@ Dock and desktop, or using the compact command badge as the primary app icon.
 
 **Affects:** [`CLOO.md`](CLOO.md), [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
 [`macos-redesign.md`](macos-redesign.md)
+
+### RESOLVED-07 — A Guide That Operates The Desktop Through A Fixed Action Set
+
+**Resolved:** 2026-12-22
+
+**Decision:** Add an assistant that answers in Aden's voice and drives the window manager. The model
+never calls code. It returns actions from a closed set (`open`, `compare`, `view`, `close`, `tour`, `link`)
+that name apps and sections from the portfolio's own registry. The portfolio checks every action
+against that registry before dispatching it to the existing reducer, and drops anything unknown.
+
+**Why:** The desktop is the portfolio's strongest idea, and an assistant that opens the real window
+is a better answer than one that describes it. A closed set keeps it predictable: a wrong answer can
+at worst open the wrong window of this site.
+
+**Alternatives rejected:** Letting the model produce selectors, URLs, or scripts, which cannot be
+checked; a link-only assistant, which leaves the visitor to do the navigating; and fully automatic
+tours, which take control away from the visitor.
+
+**Affects:** [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
+[`CONVENTIONS.md`](CONVENTIONS.md), [`styling.md`](styling.md), [`TESTING.md`](TESTING.md)
+
+### RESOLVED-08 — Glass Atlas Runs The Chat; The Portfolio Stays Frontend-Only
+
+**Resolved:** 2026-12-22
+
+**Decision:** The guide calls Glass Atlas's chat API from the browser. The portfolio publishes one
+content file describing its apps, sections, and facts, which Glass Atlas reads at most once a day.
+Conversations move between the sites through a one-time code in the link, valid for a few minutes,
+which copies the conversation rather than sharing it.
+
+**Why:** One chat backend, one message limit, and one place that holds a model key. Browsers block
+or restrict cookies shared between two unrelated domains, Safari most strictly, so a code in the link
+is the reliable way to carry a conversation across.
+
+**Alternatives rejected:** A second chat backend here, a shared cookie, embedding Glass Atlas in a
+frame, and putting the conversation itself in the URL.
+
+**Affects:** [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`ENV_VARS.md`](ENV_VARS.md)
+
+### RESOLVED-09 — The Page View
+
+**Resolved:** 2026-12-23. Settles OPEN-01: the window contents and icons are approved, and the view
+a visitor lands on is below.
+
+**Decision:** The portfolio has two views of one site. The desktop stays as it is. The page is one
+scrolling portfolio with a floating list of sections, laid out after draft 3 of the December drafts
+and dressed in the desktop's own type, colours, icons and wallpaper.
+
+- First view: the desktop on computers; the page on phones and for links to a section
+  (`/page`, `/page#bfr-scaling`, or any address with a `#`). An explicit switch is remembered.
+- Below the opening, each project, About, the CV and Contact is one bounded sheet on the wallpaper:
+  a small icon and a modest heading, what it is, and, for a project, dated facts and something to
+  try. Longer detail folds in place or opens the window.
+- Switching keeps the place: a section opens as its window, and the window in front becomes the
+  section that is landed on.
+- Every address serves both views in its HTML, so the page can be read without scripts.
+- `MobileFallback` is removed.
+
+**Why:** Some visitors want to read rather than explore, and phones have no room for windows. Both
+views draw the same data and demos, so a corrected figure is corrected in both.
+
+The first build gave each project a full-width band with a slogan and display-size numbers. It read
+as a series of product pages, so the sheets replaced it.
+
+**Alternatives rejected:** Bands that sell each project; draft 3's serif and rounded type, which
+belonged to another site; one template repeated for every project; a separate route tree or separate
+copy for the page; and showing every tab of every window end to end.
+
+**Affects:** [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
+[`CONVENTIONS.md`](CONVENTIONS.md), [`styling.md`](styling.md), [`TESTING.md`](TESTING.md)
+
+### RESOLVED-10 — Showing a Private App
+
+**Resolved:** 2026-12-23.
+
+**Decision:** Waypoint joins as the seventh project. The real app runs in a drawn phone, from a
+separate demo with a made-up trip that saves nothing. The demo has an address of its own and is only
+framed here. It is placed third, after BFR and Weather & Wellness.
+
+- The picture comes first, and the demo loads when someone asks for it.
+- On the desktop it has two windows: a normal one to read, and the phone, opened from a button in it.
+- The portfolio has to look finished without the demo, which may be hosted later or be down.
+
+**Why:** What is worth showing is the mobile design, and that comes across best by using it. Aden
+asked for the two windows, so Waypoint opens like every other project and the phone can stay beside
+whatever is being read.
+
+**Alternatives rejected:** Rebuilding the screens here, which would drift from the app; opening the
+real app to visitors, which holds real people's plans; pictures alone; and one window for both the
+phone and the text, which was built first and hid one behind the other.
+
+**Affects:** [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`ENV_VARS.md`](ENV_VARS.md),
+[`TESTING.md`](TESTING.md)

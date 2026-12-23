@@ -3,7 +3,7 @@
 // All state transitions are deterministic; the WindowManagerProvider
 // (V1_006A) will wire this into a useReducer call.
 
-import { AppId, AppPosition, AppSize, APPS } from "../appMetadata";
+import { WindowId, AppPosition, AppSize, APPS } from "../appMetadata";
 
 // ---------------------------------------------------------------------------
 // State shape
@@ -19,8 +19,8 @@ export interface WindowGeometry {
 }
 
 export interface WindowEntry {
-  /** Matches AppId and uniquely identifies the window (one window per app). */
-  id: AppId;
+  /** Uniquely identifies the window: one per app, plus any companion windows. */
+  id: WindowId;
   /** The route path rendered inside this window. */
   route: string;
   /** Current geometry used by react-rnd. */
@@ -34,9 +34,9 @@ export interface WindowEntry {
 
 export interface WindowState {
   openWindows: WindowEntry[];
-  focusedId: AppId | null;
-  /** Maps AppId → z-index (monotonically increasing counter). */
-  zIndexMap: Partial<Record<AppId, number>>;
+  focusedId: WindowId | null;
+  /** Maps WindowId → z-index (monotonically increasing counter). */
+  zIndexMap: Partial<Record<WindowId, number>>;
 }
 
 // ---------------------------------------------------------------------------
@@ -47,43 +47,43 @@ export type WindowAction =
   | {
       type: "open";
       payload: {
-        id: AppId;
+        id: WindowId;
         route: string;
         defaultSize: AppSize;
         defaultPosition: AppPosition;
       };
     }
-  | { type: "focus"; payload: { id: AppId } }
-  | { type: "close"; payload: { id: AppId } }
-  | { type: "minimize"; payload: { id: AppId } }
-  | { type: "restore"; payload: { id: AppId } }
-  | { type: "maximize"; payload: { id: AppId } }
-  | { type: "snapLeft"; payload: { id: AppId; desktopWidth: number; desktopHeight: number; desktopTop: number } }
-  | { type: "snapRight"; payload: { id: AppId; desktopWidth: number; desktopHeight: number; desktopTop: number } }
-  | { type: "drag"; payload: { id: AppId; x: number; y: number } }
-  | { type: "resize"; payload: { id: AppId; x: number; y: number; width: number; height: number } }
-  | { type: "syncRoute"; payload: { route: string; defaultPosition?: AppPosition } };
+  | { type: "focus"; payload: { id: WindowId } }
+  | { type: "close"; payload: { id: WindowId } }
+  | { type: "minimize"; payload: { id: WindowId } }
+  | { type: "restore"; payload: { id: WindowId } }
+  | { type: "maximize"; payload: { id: WindowId } }
+  | { type: "snapLeft"; payload: { id: WindowId; desktopWidth: number; desktopHeight: number; desktopTop: number } }
+  | { type: "snapRight"; payload: { id: WindowId; desktopWidth: number; desktopHeight: number; desktopTop: number } }
+  | { type: "drag"; payload: { id: WindowId; x: number; y: number } }
+  | { type: "resize"; payload: { id: WindowId; x: number; y: number; width: number; height: number } }
+  | { type: "syncRoute"; payload: { route: string; defaultGeometry?: WindowGeometry } };
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 /** Returns the next z-index: max of all current values + 1. */
-function nextZ(zIndexMap: Partial<Record<AppId, number>>): number {
+function nextZ(zIndexMap: Partial<Record<WindowId, number>>): number {
   const values = Object.values(zIndexMap) as number[];
   return values.length === 0 ? 1 : Math.max(...values) + 1;
 }
 
 /**
- * Returns the AppId with the highest z-index among the given set of ids,
+ * Returns the WindowId with the highest z-index among the given set of ids,
  * or null if the set is empty.
  */
 function highestZ(
-  ids: AppId[],
-  zIndexMap: Partial<Record<AppId, number>>
-): AppId | null {
+  ids: WindowId[],
+  zIndexMap: Partial<Record<WindowId, number>>
+): WindowId | null {
   if (ids.length === 0) return null;
-  return ids.reduce<AppId | null>((best, id) => {
+  return ids.reduce<WindowId | null>((best, id) => {
     if (best === null) return id;
     return (zIndexMap[id] ?? 0) > (zIndexMap[best] ?? 0) ? id : best;
   }, null);
@@ -366,8 +366,10 @@ export function windowReducer(
       );
       if (!app) return state;
 
-      // If already focused on this app, no state change needed.
-      if (state.focusedId === app.id) return state;
+      // The window in front may already be at this address. A companion window
+      // shares its app's, and must not bring the app's own window forward.
+      const focused = state.openWindows.find((w) => w.id === state.focusedId);
+      if (focused?.route === app.route) return state;
 
       const existing = state.openWindows.find((w) => w.id === app.id);
       const z = nextZ(state.zIndexMap);
@@ -383,12 +385,9 @@ export function windowReducer(
         };
       }
 
-      const defaultPosition = action.payload.defaultPosition ?? app.defaultPosition;
-      const geometry: WindowGeometry = {
-        x: defaultPosition.x,
-        y: defaultPosition.y,
-        width: app.defaultSize.width,
-        height: app.defaultSize.height,
+      const geometry: WindowGeometry = action.payload.defaultGeometry ?? {
+        ...app.defaultPosition,
+        ...app.defaultSize,
       };
       const entry: WindowEntry = {
         id: app.id,

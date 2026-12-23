@@ -10,6 +10,7 @@ export type AppId =
   | "cv"
   | "glass-atlas"
   | "weather"
+  | "waypoint"
   | "pigeoncoop"
   | "buddy"
   | "bfr"
@@ -27,7 +28,7 @@ export interface AppPosition {
 
 export interface AppMetadata {
   id: AppId;
-  route: "/" | "/projects" | "/about" | "/contact" | "/cv" | "/glass-atlas" | "/weather" | "/pigeoncoop" | "/buddy" | "/bfr" | "/cloo";
+  route: "/" | "/projects" | "/about" | "/contact" | "/cv" | "/glass-atlas" | "/weather" | "/waypoint" | "/pigeoncoop" | "/buddy" | "/bfr" | "/cloo";
   /** Short label used in dock, desktop shortcuts, and window list */
   label: string;
   /** Full title shown in the window title bar */
@@ -43,6 +44,8 @@ export interface AppMetadata {
    * in DesktopShortcuts. When omitted or true, the app appears in both.
    */
   showInDock?: boolean;
+  /** Opens narrower on a narrow screen, so nothing at the right is cut off. */
+  fitsWidth?: boolean;
 }
 
 export const APPS: AppMetadata[] = [
@@ -112,6 +115,18 @@ export const APPS: AppMetadata[] = [
     showInDock: false,
   },
   {
+    id: "waypoint",
+    route: "/waypoint",
+    label: "Waypoint",
+    title: "Waypoint — Aden Guo",
+    icon: "waypoint",
+    defaultSize: { width: 900, height: 600 },
+    defaultPosition: { x: 240, y: 104 },
+    showInDock: false,
+    // Its phone button is at the right-hand end.
+    fitsWidth: true,
+  },
+  {
     id: "pigeoncoop",
     route: "/pigeoncoop",
     label: "PigeonCoop",
@@ -151,3 +166,36 @@ export const APPS: AppMetadata[] = [
     defaultPosition: { x: 220, y: 100 },
   },
 ];
+
+// ─── Companion windows ────────────────────────────────────────────────────────
+// A second window that belongs to an app and opens from inside it. It has its
+// app's address, and no icon, project or place on the page of its own.
+
+interface Companion {
+  app: AppId;
+  title: string;
+  size: AppSize;
+  /** The guide opens this window to point at this spot. */
+  spot: string;
+}
+
+const COMPANION_LIST = {
+  "waypoint-phone": {
+    app: "waypoint",
+    title: "Waypoint phone",
+    // Fits a screen 900 high, and leaves room beside a 900 wide window at 1366.
+    size: { width: 328, height: 756 },
+    spot: "phone",
+  },
+} satisfies Record<string, Companion>;
+
+export type CompanionId = keyof typeof COMPANION_LIST;
+export type WindowId = AppId | CompanionId;
+
+export const COMPANIONS: Readonly<Record<CompanionId, Companion>> = COMPANION_LIST;
+export const COMPANION_IDS = Object.keys(COMPANIONS) as CompanionId[];
+
+export const isCompanion = (id: WindowId): id is CompanionId => Object.hasOwn(COMPANIONS, id);
+
+/** The app a window belongs to. */
+export const getWindowApp = (id: WindowId): AppId => (isCompanion(id) ? COMPANIONS[id].app : id);

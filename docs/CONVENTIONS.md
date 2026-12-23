@@ -34,19 +34,24 @@ Normative guide for code in this portfolio. Read before writing new UI architect
 - Dock components belong under `src/app/components/Dock/`.
 - Keep shared app metadata in a registry module (`src/app/components/appMetadata.ts`) instead of duplicating route titles, icons, default sizes, positions, or app IDs. The `APPS` array is the canonical source for id, route, label, title, icon, defaultSize, defaultPosition, and showInDock.
 - `showInDock: false` on an `AppMetadata` entry keeps the app in `DesktopShortcuts` but excludes it from the Dock. Use this for project-specific windows that are not promoted navigation destinations. The Dock filters `APPS` to entries where `showInDock !== false`; `DesktopShortcuts` renders only entries where `showInDock === false`. Cloo is the explicit project exception: it appears in the Dock and has no desktop shortcut.
-- **Adding a new app window requires three coordinated changes:**
+- **Adding a new app window requires five coordinated changes:**
   1. Create the page component at `src/app/<slug>/page.tsx`.
   2. Add an entry to `APPS` in `src/app/components/appMetadata.ts` (new `AppId`, route, label, title, icon, defaultSize, showInDock).
   3. Add an entry to `WINDOW_CONTENT` in `src/app/components/WindowManager/WindowRenderer.tsx` mapping the new `AppId` to the imported component.
+  4. Add its artwork to `public/app-icons/` and to the map in `src/app/components/AppIcon.tsx`.
+  5. Add its sections to `src/app/components/Guide/guideRegistry.ts`, and give each a place in `src/app/components/Page/pagePlaces.ts`.
 - App window page components must be self-contained: no `useParams`, `useSearchParams`, `useRouter`, or other route-context hooks. Content is always mounted independently of the active URL.
-- **App window pages** (project showcases and About) use a **panel-switching sidebar pattern** by default: a `"use client"` component with `useState` tracking the active section. Sidebar items are `<button>` elements that set the active section; the main pane renders only the active panel. There are no non-interactive (decorative) sidebars.
-  - **Standard project nav** (Weather & Wellness, PigeonCoop, buddy): four sections — Overview, Features, Tech Stack, Links. Each page defines its own typed `Section` union and `NAV` array. No shared component; each page is self-contained.
-  - **Glass Atlas** (embeddable): Overview renders a full-bleed iframe (the live app). Its nav is Overview / About / Tech Stack / Links — "Overview" means the live embed, not the project description.
-  - **About page**: four personal sections — About Aden, How I Work, Frontend Focus, What I Value.
-  - **Cloo exception**: `/cloo` is a full-window interactive workspace simulation with a semantic Project info surface, not a four-panel sidebar. Its canonical boundary is [`CLOO.md`](CLOO.md).
-  - **Media assets** — screenshots and video clips go inside the Overview or Features panel, pointing to `/public/<slug>/`. Placeholder `<div>` cards stay in place until assets arrive so no layout changes are needed when they do. All screenshot thumbnails must follow the **Screenshot Lightbox pattern** (see Interaction Patterns below).
+- **App window pages** use the shared kit in `src/app/components/WindowContent/`: `AppFrame` for the toolbar, tabs and scrolling, and `parts.tsx` for everything inside. Do not build a page-specific sidebar, card, or lightbox.
+  - Each page keeps a typed `Section` union and a sections array in its data file. The ids must match `guideRegistry.ts`; when a label changes, change it there too.
+  - Order a project as: what it is, what it did, what was hard, then the detail. Open with one thing to use or look at, and say so when it was drawn for the page.
+  - Every control must work. No decorative toolbar buttons, mailboxes, or search fields.
+  - Facts come from `resume.json` or the page's data file. A newer figure may replace one in `resume.json` when its source is public or in the project's own repository; say where it came from in the data file. Numbers that will age show their date.
+  - Never publish private detail from a private project: anti-cheat or security internals, participant data, unreleased plans, or cost figures.
+  - Waypoint is private and has no link: `Project.link` is optional for it. Never show its address, its repository's name, the real trip's dates or travellers, or where its prices come from. Its pictures come from the demo with the made-up trip.
+  - Use `win-*` variants inside windows, never `sm:`/`md:`/`lg:`, and check at 1000, 900, 780, 460 and 340px. A narrow window must still offer a way between sections.
+  - Cloo's simulator has its own contract in [`CLOO.md`](CLOO.md).
 - **CV content lives in `src/data/resume.json`** (JSON Resume v1 schema). Do not hardcode resume sections in `src/app/cv/page.tsx` or `ResumeRenderer`. To update CV content, edit `resume.json` directly. After edits, run `npm run publish:resume` (= `export:cv` + `sync:resume`) — this regenerates `public/cv.pdf` for the download button **and** pushes the resume to the downstream Waunder app. Use `npm run export:cv` alone only when you intentionally do not want to sync (see the Resume Sync to Waunder discovery in `AGENTS.md`).
-- Iframe pages hardcode their `src` URL directly — no shared generic browser component. Full-bleed iframes use `h-full w-full border-0` on the `<iframe>` and `min-h-0 flex-1` on the containing `<div>`, with the outer window container using `flex h-full`.
+- Iframe pages hardcode their `src` URL, except Waypoint, whose demo address comes from [`ENV_VARS.md`](ENV_VARS.md). Pass `fill` to `AppFrame` so the frame does its own scrolling, and put something useful behind it for when it is slow or blocked.
 
 ### Styling
 
@@ -74,7 +79,7 @@ Normative guide for code in this portfolio. Read before writing new UI architect
 - Animations use `framer-motion`. Use `AnimatePresence` for any component that needs an exit animation (window close, boot screen fade-out, inner window page transitions) — CSS transitions cannot animate unmounting.
 - Inner window page transitions use a short opacity/y motion and must skip animation when `prefers-reduced-motion` is active.
 - Menu bar dropdowns use `@radix-ui/react-dropdown-menu`.
-- **`lucide-react` is for UI chrome glyphs only** (status bar icons, toolbar buttons, decorative controls). Desktop shortcut icons and dock app icons use custom SVG artwork — see `reference/design draft/design_handoff_macos_desktop_shell/desktop.jsx` for the exact SVG designs. Never substitute a lucide icon for an app icon.
+- **`lucide-react` is for UI chrome glyphs only** (status bar icons, toolbar buttons, decorative controls). App icons always come from `AppIcon`. Never substitute a lucide icon for one, or reference `public/app-icons/` directly.
 
 ### Simulated Terminal Patterns
 
@@ -92,7 +97,7 @@ Normative guide for code in this portfolio. Read before writing new UI architect
   rebuild the same initial tab, pane, transcript, focus, and zoom state.
 - Keyboard handlers stay scoped to the focused simulator. Never steal document-wide editing,
   browser, menu bar, or window-manager shortcuts.
-- Mounted simulator content behind the `md` mobile fallback must begin inactive, disable its
+- Mounted simulator content behind the `md` page view must begin inactive, disable its
   controls, blur focus when crossing below `md`, and suppress live announcements and motion.
   Responsive pane selection comes from a `ResizeObserver` on the simulator container, not viewport
   width; narrow containers render only the focused pane instead of compressing the multipane grid.
@@ -100,6 +105,29 @@ Normative guide for code in this portfolio. Read before writing new UI architect
   behavior, and labelled button equivalents for terminal-only key chords.
 - Keep project facts available through semantic controls so terminal commands are an enhancement,
   not the only navigation path.
+
+### The Page View
+
+- Never write a fact or a sentence into both a window and a page section. Put it in the app's data file and render it in both. Removing a figure there must remove it from both views without breaking either layout, so map over lists instead of picking entries by position.
+- Each section is one `Sheet`: self-contained, and about one laptop screen tall when its folds are closed. Put longer detail in a `SheetFold`.
+- Let sheets differ through what they hold and how it is arranged, not through bigger type or louder colour. About, the CV and Contact are not projects, so give them no facts column or demo.
+- Write to inform, not to sell. Headings name their subject; figures sit in a sentence, a table or a caption, with their date; links are plain and stand with the facts.
+- A project's optional `why` in `projectsData.ts` opens its account on the page. Only Aden writes it. Leave it out rather than guess; nothing shows in its place.
+- Publish no money amounts, and no ratio that would let a reader work one out. Usage counts are fine.
+- Mark the start of each part with `placeProps(app, section)`. The switch, the guide, links and the section list all depend on it.
+- Shared demos size themselves with `win-*` variants, so wrap them in `win-container` on the page. Page layout itself uses `md:`, `lg:` and `xl:`.
+- Read the view with `useView()` or `getView()`; never add a second piece of state for it. Go somewhere with `useOpenApp` or `useSiteNavigator`, never by changing the hash by hand.
+- Do not put the phone number on the page.
+
+### Guide Actions
+
+- The guide changes the desktop only through the action set in [`ARCHITECTURE.md`](ARCHITECTURE.md#the-guide-approved-not-yet-in-production). Add a new ability by adding an action type and its validation, never by giving the model a general-purpose hook.
+- Run actions through `windowReducer` on the desktop and `scrollToPlace` on the page. The guide keeps no window state of its own.
+- When adding an app, a section, or a tab, update the guide registry in the same change. When adding a section to a page, connect it with the section hook.
+- An answer that mentions windows or tabs needs wording for the page too, because the same reply can be given there.
+- Mark places worth pointing at with `data-guide-spot="<id>"` on the smallest element that makes sense alone.
+- Render reply text as text. Never inject it as HTML.
+- Do not move keyboard focus into a window the guide opens. The visitor is usually still typing; announce the change through the conversation's live region instead.
 
 ### Scroll Containers in App Windows
 
@@ -120,36 +148,12 @@ scrolling element.
 To audit, open a window and confirm exactly one element satisfies
 `overflowY in (auto, scroll) && scrollHeight > clientHeight`.
 
-### Screenshot Lightbox Pattern
+### Screenshots
 
-All project page screenshots must use a consistent click-to-enlarge lightbox. Apply this pattern to every screenshot thumbnail in every project window page:
+Use `WindowContent/Screenshot.tsx` for every screenshot in a window. It takes the real pixel `width` and `height`, an `alt`, and a caption. Say in the caption when an image is a design study or a prototype.
 
-**Thumbnail wrapper:**
-- `cursor-pointer` — no magnifying-glass cursor on the base page; that is reserved for inside the lightbox.
-- `overflow-hidden rounded-* border border-glass-edge` — consistent card framing.
-- `onClick` opens the lightbox: `setLightbox({ src, alt, zoomed: false })`.
-- Images use `next/image` with explicit `width`/`height` (intrinsic pixel dimensions) and `style={{ width: "100%", height: "auto" }}` for responsive sizing.
-- Store intrinsic dimensions in a `IMAGE_DIMS` constant keyed by src path.
-
-**Lightbox overlay:**
-- `position: fixed; inset: 0; z-index: 50` — **must be `fixed`, not `absolute`**. `react-rnd` positions windows with a CSS `transform`, which makes the window the containing block for `position: fixed` descendants. This means `fixed inset-0` fills exactly the visible window area regardless of scroll depth. Using `absolute` instead causes the overlay to span the full scrollable content height and requires the user to scroll back to see the centered image.
-- `overflow: hidden` — clips the zoomed image cleanly to the window bounds.
-- `flex items-center justify-center` — always centers the image in the visible area.
-- `bg-black/80 backdrop-blur-sm` — dark scrim with blur.
-- Clicking the backdrop closes the lightbox. An `X` button in `top-3 right-3` also closes it.
-- Escape key closes via `useEffect` + `window.addEventListener("keydown", ...)`, cleaned up on unmount or when `lightbox` becomes null.
-
-**Zoom inside the lightbox:**
-- Image `onClick` toggles `zoomed` (with `e.stopPropagation()` so the backdrop click-to-close is not triggered).
-- `transform: scale(1)` → `scale(1.85)` with `transition: transform 0.25s ease`.
-- `cursor: zoom-in` when not zoomed; `cursor: zoom-out` when zoomed.
-- Backdrop click closes regardless of zoom state.
-
-**State shape:**
-```ts
-type Lightbox = { src: string; alt: string; zoomed: boolean };
-const [lightbox, setLightbox] = useState<Lightbox | null>(null);
-```
+- The enlarged view is portalled to the `[data-app-window]` element with `absolute inset-0`. That element is positioned and never scrolls, so the overlay always covers exactly the window. Rendering it inside the scroll container would stretch it over the whole page.
+- Escape, the close button, or a click on the backdrop closes it and returns focus to the thumbnail. Clicking the image zooms.
 
 ### Wallpaper Patterns
 
@@ -168,7 +172,7 @@ const [lightbox, setLightbox] = useState<Lightbox | null>(null);
   - Dock buttons and desktop shortcut buttons: `focus-visible:ring-2 focus-visible:ring-accent`.
   - Traffic light buttons: `focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70`.
   - MenuBar dropdown triggers: `focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1`.
-- App windows use `role="dialog" aria-modal="true" aria-label={title}`.
+- App windows use `role="dialog" aria-label={title}` and are **not** `aria-modal`: several are open at once, and marking one modal hides the dock, menu bar, other windows, and the guide from screen readers.
 - The green traffic light snap context menu uses `role="menu"` on the container and `role="menuitem"` on items. On open it auto-focuses the first enabled item and supports ArrowUp/ArrowDown navigation and Escape to close.
 
 ---
@@ -192,6 +196,7 @@ Full testing guide: [`TESTING.md`](TESTING.md)
 - Never duplicate app metadata across desktop icons, dock items, menu labels, and routes.
 - Never bulk-rewrite `docs/workboard.json`.
 - Never reconstruct the `.glass-*` backdrop-filter stack inline in component files — always use the named utility class.
+- Never let the guide open an external site, submit anything, or close a window without the visitor asking.
 - Never use inline hex values for UI surface backgrounds or text colors in component files. Traffic light colors must use `bg-traffic-red`, `bg-traffic-yellow`, `bg-traffic-green`. SVG design-handoff artwork (icons) is exempt.
 
 ## Always

@@ -271,6 +271,7 @@ Sparse, and Bites were fully retired: routes, `AppId`s, shortcuts/icons, Get Inf
 Finder-only cards (My Portfolio, Zellaude-Plus, Interactive MapLibre,
 movieboxd) and the then-empty "Tooling" category were dropped too. Keep the Finder list and the
 showcase windows in lockstep: don't add a Finder card without a matching window, or vice versa.
+Waypoint was added on 2026-12-23, so the set is now seven.
 
 ### 2026-10-22 — BFR Showcase: No Game Art, Dated Metrics
 
@@ -282,6 +283,8 @@ original Brave Frontier assets nor BFR's own Codex-generated character/UI art. T
 metric tiles, a DOM bar chart, and a DOM request-path diagram instead of screenshots. Every BFR
 surface (page, Finder card, resume) carries the non-affiliation framing ("unofficial,
 non-commercial fan revival; not affiliated with Alim or gumi") and claims only the engineering.
+One exception since 2026-12-23: Aden recorded and approved the gameplay video on `/bfr`
+(`public/bfr/bfr-gameplay.mp4` and its poster). It doesn't open the door to other game art.
 
 Metrics in `src/app/bfr/bfrData.ts` are a dated snapshot (`BFR_SNAPSHOT_DATE`). To refresh them:
 accounts = `x-total-count` from Supabase `GET /auth/v1/admin/users?per_page=1` using BFR's
@@ -382,3 +385,10 @@ Fix and rule going forward:
 - Vercel deploys production from pushes to `main`; there are no GitHub Actions workflows in this
   repo, so a red check on a commit is a Vercel build, not CI. Inspect with
   `vercel inspect <deployment-url> --logs`.
+
+### 2026-12-23 — A Framed Demo Has to Say It Is Ready
+
+Chrome fires an iframe's `load` event for error pages too, and a frame on another origin can't be
+inspected, so `onLoad` never proves a demo works. Waypoint's demo posts a message when it is usable,
+and the phone falls back to its picture without one. Changing a frame's `src` also adds to the
+browser's Back, so `WaypointPhone` gives the frame a new `key` instead.
