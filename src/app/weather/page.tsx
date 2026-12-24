@@ -31,9 +31,11 @@ import {
   WEATHER_RUN,
   WEATHER_SECTIONS,
   WEATHER_SHOTS,
+  WEATHER_SOURCE,
   WEATHER_STACK,
   WEATHER_STEPS,
   WEATHER_TASK,
+  WEATHER_TASK_FACTS,
   type WeatherSection,
 } from "./weatherData";
 
@@ -122,15 +124,7 @@ export default function WeatherWellness() {
               <Note>{WEATHER_TASK.note}</Note>
             </Section>
             <Section title="The full version">
-              <Facts
-                items={[
-                  { label: "Trials", value: "14, two at each length from 3 to 9 digits" },
-                  { label: "Digits", value: "1 to 9, never repeated within a sequence" },
-                  { label: "Timing", value: "One second a digit, with no limit on the answer" },
-                  { label: "Marking", value: "All or nothing for each sequence" },
-                  { label: "Scores", value: "How many were right, and the longest one that was" },
-                ]}
-              />
+              <Facts items={WEATHER_TASK_FACTS} />
             </Section>
           </Body>
         </>
@@ -198,7 +192,7 @@ export default function WeatherWellness() {
               />
             </Section>
             <Section title="Source">
-              <p>The repository is private. I can share access on request.</p>
+              <p>{WEATHER_SOURCE}</p>
             </Section>
           </Body>
         </>

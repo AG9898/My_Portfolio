@@ -39,7 +39,7 @@ Normative guide for code in this portfolio. Read before writing new UI architect
   2. Add an entry to `APPS` in `src/app/components/appMetadata.ts` (new `AppId`, route, label, title, icon, defaultSize, showInDock).
   3. Add an entry to `WINDOW_CONTENT` in `src/app/components/WindowManager/WindowRenderer.tsx` mapping the new `AppId` to the imported component.
   4. Add its artwork to `public/app-icons/` and to the map in `src/app/components/AppIcon.tsx`.
-  5. Add its sections to `src/app/components/Guide/guideRegistry.ts`, and give each a place in `src/app/components/Page/pagePlaces.ts`.
+  5. Add its sections to `src/app/components/Guide/guideRegistry.ts`, give each a place in `src/app/components/Page/pagePlaces.ts`, and add what each says to `SECTION_LINES` in `src/app/components/Guide/guideContent.ts`.
 - App window page components must be self-contained: no `useParams`, `useSearchParams`, `useRouter`, or other route-context hooks. Content is always mounted independently of the active URL.
 - **App window pages** use the shared kit in `src/app/components/WindowContent/`: `AppFrame` for the toolbar, tabs and scrolling, and `parts.tsx` for everything inside. Do not build a page-specific sidebar, card, or lightbox.
   - Each page keeps a typed `Section` union and a sections array in its data file. The ids must match `guideRegistry.ts`; when a label changes, change it there too.
@@ -126,6 +126,8 @@ Normative guide for code in this portfolio. Read before writing new UI architect
 - When adding an app, a section, or a tab, update the guide registry in the same change. When adding a section to a page, connect it with the section hook.
 - An answer that mentions windows or tabs needs wording for the page too, because the same reply can be given there.
 - Mark places worth pointing at with `data-guide-spot="<id>"` on the smallest element that makes sense alone.
+- Keep a page's sentences in its data file, not in its JSX, so the published [content file](ARCHITECTURE.md#the-content-file) can use them. When a page gains text, add it to `SECTION_LINES` too.
+- Suggested questions, their answers and tours go in `guideAnswers.ts`. Say only what a page says; a test checks the figures. An address goes in `guideLinks.ts` only once a page links to it.
 - Render reply text as text. Never inject it as HTML.
 - Do not move keyboard focus into a window the guide opens. The visitor is usually still typing; announce the change through the conversation's live region instead.
 
@@ -179,7 +181,7 @@ Use `WindowContent/Screenshot.tsx` for every screenshot in a window. It takes th
 
 ## Testing
 
-- There is no configured test framework yet.
+- Run `npm run test` for code and content changes. Vitest covers plain logic; put a test beside its file as `<name>.test.ts`.
 - Run `npm run lint` for code changes.
 - Run `npm run build` for route, dependency, TypeScript, or production-sensitive changes.
 - Use browser or Playwright screenshots for major desktop shell and responsive fallback changes when practical.

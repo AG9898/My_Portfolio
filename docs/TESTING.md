@@ -7,11 +7,13 @@ Canonical source for how to verify changes. Code conventions that affect test st
 ## Quick Start
 
 ```bash
+npm run test
 npm run lint
+npx tsc --noEmit
 npm run build
 ```
 
-There is no configured unit or end-to-end test framework yet.
+There is no end-to-end test framework yet.
 
 ---
 
@@ -19,6 +21,7 @@ There is no configured unit or end-to-end test framework yet.
 
 | Stack | Tool | Version | Location | Run Command |
 |---|---|---|---|---|
+| Unit | Vitest, in Node | `3.2` | `src/**/*.test.{ts,tsx}` | `npm run test` (runs once) |
 | Lint | ESLint / Next.js config | See `package.json` | `src/` and config files | `npm run lint` |
 | Build | Next.js production build | `14.2.5` | App Router project | `npm run build` |
 | Browser checks | Manual or Playwright when available | N/A | Running dev server | Project-specific |
@@ -27,7 +30,8 @@ There is no configured unit or end-to-end test framework yet.
 
 ## What Is Covered
 
-- `npm run lint` checks ESLint and Next.js lint rules.
+- `npm run test` checks the guide's action validation and its published content file.
+- `npm run lint` checks ESLint and Next.js lint rules. In a git worktree inside the main checkout it can stop on a plugin conflict between the two `.eslintrc.json` files. Use `ESLINT_USE_FLAT_CONFIG=false npx eslint --no-eslintrc -c .eslintrc.json --resolve-plugins-relative-to . --ext .ts,.tsx,.mts src` there.
 - `npm run build` checks TypeScript integration, route compilation, production bundling, and static build errors.
 
 Not covered yet:
@@ -68,7 +72,12 @@ Run manually when the desktop shell startup overlay changes:
 
 ## Test File Inventory
 
-*(No test files yet — add rows when a test suite is introduced.)*
+| File | What it checks |
+|---|---|
+| `src/app/components/Guide/guideActions.test.ts` | `parseGuideAction` for each action, unknown ids, missing fields, limits, and names such as `__proto__` |
+| `src/app/components/Guide/guideContent.test.tsx` | `/guide-content.json`: every registry entry is in it, its text is on the page it names, links are on a page, answers and tours use real places and figures, nothing private gets through, and its size |
+
+The content test renders each window page to HTML at each section and looks for every statement in the file. Text a visitor reaches by using a control isn't in that HTML, so it is listed in `BEHIND_CONTROLS`, taken from the same data. Add to that list only for such text.
 
 ---
 
@@ -180,7 +189,7 @@ Run manually when the implemented `/cloo` showcase or its shell integration chan
 
 ## Writing New Tests
 
-- If a test framework is added, document it here and add a `npm run test` script.
+- Vitest stays on version 3 while `@types/node` is on 20: version 5 needs 22. It has no DOM, so test logic and server-rendered markup with it, not interaction.
 - Prioritize unit tests for window reducer behavior before testing animation details.
 - Prefer behavior-level browser tests for desktop shell workflows: open app, focus app, minimize, restore, close, direct URL entry, and switching to the page view.
 - Keep visual tests tolerant of animation timing unless the test is explicitly about motion behavior.

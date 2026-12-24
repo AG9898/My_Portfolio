@@ -2267,7 +2267,7 @@
       "id": "V3_001",
       "title": "Publish the guide's content file",
       "description": "The contract is docs/GUIDE_API.md in the Glass Atlas repository, branch feature/portfolio-guide (local: /home/ag9898/projects/Glass-Atlas/.claude/worktrees/redesign-stage-one/docs/GUIDE_API.md). Serve /guide-content.json as a static file built from the data the pages already use, resume.json and guideRegistry.ts, so it can't drift from them. Give each section its text in plain sentences. Add the link list for the link action, and move the useful scripted answers and the tour from demoAnswers.ts into typed data as suggested questions with written answers, corrected against the current pages. There is no test runner yet: add Vitest as a development dependency for plain logic, with an npm test script that runs once.",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "group_id": "V3_GUIDE",
       "depends_on": [],

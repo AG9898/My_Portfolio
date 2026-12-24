@@ -19,6 +19,7 @@ Docs navigation: [`docs/INDEX.md`](docs/INDEX.md)
 ```bash
 npm install
 npm run dev
+npm run test
 npm run lint
 npm run build
 ```
@@ -29,12 +30,13 @@ npm run build
 
 | Command | What it checks | Speed |
 |---|---|---|
+| `npm run test` | Vitest unit tests, once | fast |
 | `npm run lint` | ESLint with Next.js rules | fast |
 | `npm run build` | Production compile and static validation | slow |
 | `npm run analyze` | Production build with bundle analysis | slow |
 | `npm run performance` | Production build and local production start | slow |
 
-Run `npm run lint` before marking code changes done. Run `npm run build` for structural, routing, or dependency changes.
+Run `npm run test` and `npm run lint` before marking code changes done. Run `npm run build` for structural, routing, or dependency changes.
 
 ---
 
@@ -169,9 +171,10 @@ See [`docs/ENV_VARS.md`](docs/ENV_VARS.md) for the canonical variable and secret
 
 ## Testing
 
-Fast check for code changes:
+Fast checks for code changes:
 
 ```bash
+npm run test
 npm run lint
 ```
 
@@ -392,3 +395,10 @@ Chrome fires an iframe's `load` event for error pages too, and a frame on anothe
 inspected, so `onLoad` never proves a demo works. Waypoint's demo posts a message when it is usable,
 and the phone falls back to its picture without one. Changing a frame's `src` also adds to the
 browser's Back, so `WaypointPhone` gives the frame a new `key` instead.
+
+### 2026-12-24 — Page Text Is Also Published to the Guide
+
+`/guide-content.json` is built from the pages' data files, and the build fails if a phone number, an
+amount of money or an address that isn't already a public link gets into it. A build error that
+starts with "guide-content.json can't be published" means the text in a data file needs fixing, not
+the check. See "The content file" in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

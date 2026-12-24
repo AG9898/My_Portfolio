@@ -1,5 +1,5 @@
 import { GROUP } from "@/app/components/WindowContent/parts";
-import { BFR_INVOCATIONS } from "./bfrData";
+import { BFR_INVOCATIONS, BFR_INVOCATIONS_NOTE } from "./bfrData";
 
 const formatCount = (value: number) => value.toLocaleString("en-US");
 
@@ -15,7 +15,7 @@ export default function InvocationsChart() {
       <figcaption>
         <p className="font-medium">Server calls a day</p>
         <p className="text-[12px] text-ink-soft">
-          Vercel function invocations, 14–20 October 2026. The static menus shipped during the 15th.
+          {BFR_INVOCATIONS_NOTE}
         </p>
       </figcaption>
 

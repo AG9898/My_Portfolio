@@ -2,16 +2,9 @@
 
 import resume from "@/data/resume";
 import AppIcon from "./components/AppIcon";
-import type { AppId } from "./components/appMetadata";
 import { useOpenApp } from "./components/WindowManager/useOpenApp";
-import { INTRO } from "./homeData";
+import { HOME_PLACES, INTRO } from "./homeData";
 import { PROJECTS } from "./projects/projectsData";
-
-const PLACES: { id: AppId; label: string; meta: string }[] = [
-  { id: "cv", label: "CV", meta: "One page, with a PDF" },
-  { id: "about", label: "About", meta: "My path and how I work" },
-  { id: "contact", label: "Contact", meta: "Email, GitHub, LinkedIn" },
-];
 
 const ROW =
   "flex w-full items-center rounded-[10px] text-left hover:bg-[var(--color-control-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
@@ -32,7 +25,7 @@ export default function Home() {
           </div>
 
           <ul className="-mx-2 mt-5 space-y-0.5">
-            {PLACES.map((place) => (
+            {HOME_PLACES.map((place) => (
               <li key={place.id}>
                 <button
                   type="button"

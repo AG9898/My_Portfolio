@@ -71,6 +71,9 @@ export const CLOO_PROJECT = {
     "I made it for one developer with Codex, Claude Code and a few ordinary shells open at the same time. The default keys follow tmux, so they'll be familiar if you've used that.",
 } as const;
 
+/** Above the simulation, so nobody takes it for the real thing. */
+export const CLOO_WORKSPACE_NOTE = `${CLOO_PROJECT.label}. Cloo itself is ${CLOO_PROJECT.status.toLowerCase()} and runs on ${CLOO_PROJECT.platform}.`;
+
 export const CLOO_STATUS = {
   runtime:
     "You can leave a session running and come back to it. Panes, tabs, copy mode, agent profiles and signals from agents are built and tested too.",
@@ -273,6 +276,8 @@ export const CLOO_COMMANDS = {
   },
 } as const satisfies Record<ClooCommandName, ClooCommand>;
 
+export const CLOO_BOUNDARY = "Nothing typed here runs on a real machine.";
+
 export const CLOO_INITIAL_TRANSCRIPT: readonly ClooTranscriptEntry[] = [
   {
     id: "simulation-label",
@@ -282,7 +287,7 @@ export const CLOO_INITIAL_TRANSCRIPT: readonly ClooTranscriptEntry[] = [
   {
     id: "simulation-boundary",
     kind: "system",
-    text: "Nothing typed here runs on a real machine.",
+    text: CLOO_BOUNDARY,
   },
   {
     id: "welcome-command",

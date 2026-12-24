@@ -283,7 +283,7 @@ Every address can show the desktop or the page. Rationale: RESOLVED-09.
 
 An assistant that answers for Aden and operates the desktop. A prototype with scripted answers is on `feature/chat-guide`, shown only when `NEXT_PUBLIC_GUIDE_DEMO=1`. Rationale: RESOLVED-07 and RESOLVED-08.
 
-The prototype lives in `src/app/components/Guide/`: `guideRegistry.ts` (apps, sections, spots), `guideActions.ts` (action types and validation), `guidePlacement.ts` (free area beside the pane), `spotlight.ts` (scroll and highlight), `GuideProvider.tsx` (conversation, running actions), `GuidePane.tsx` (interface), and `demoAnswers.ts` (scripted replies, removed once the API is connected). It implements `open`, `compare`, `close`, `tour`, and `view`; `link` is not built yet.
+The prototype lives in `src/app/components/Guide/`: `guideRegistry.ts` (apps, sections, spots), `guideActions.ts` (action types and validation), `guidePlacement.ts` (free area beside the pane), `spotlight.ts` (scroll and highlight), `GuideProvider.tsx` (conversation, running actions), `GuidePane.tsx` (interface), `guideLinks.ts` (public links), `guideAnswers.ts` (suggested questions and tours, with their answers), `guideContent.ts` (the published file), `guideContentCheck.ts` (what may not be in it), and `demoAnswers.ts` (matches typed requests to written replies, removed once the API is connected). It implements `open`, `compare`, `close`, `tour`, and `view`; `link` is not built yet.
 
 ```text
 visitor's message + focused app/section
@@ -319,6 +319,52 @@ runAction() ──► windowReducer (open / resize / close) ──► section re
 - **Handoff.** `/<route>?handoff=<code>` marks the boot sequence complete, opens the pane, exchanges the code for the conversation copy, and removes the code from the address bar. An expired or used code opens an ordinary empty guide.
 - **Phones.** Below `md` the same conversation is a sheet over the bottom half of the page, and `open` scrolls the target into the half above it.
 - **Failure.** If the API cannot be reached, the pane says so and the rest of the desktop is unaffected. If no API address is configured, the guide is not rendered.
+
+#### The content file
+
+`/guide-content.json` is what Glass Atlas answers from. `src/app/guide-content.json/route.ts` writes it once, at build time, from the data the pages render. It is about 56 KB (21 KB compressed), served as `application/json` with `Cache-Control: public, max-age=3600, stale-while-revalidate=86400`. It has no CORS header, because only Glass Atlas's server reads it.
+
+```ts
+{
+  version: 1,
+  site: "https://adenguo.com",
+  apps: [{                        // every app in APPS, in that order
+    id, label,
+    path,                         // "/bfr", on this site
+    names: string[],              // lowercase names a visitor might type
+    summary,                      // what it is, in a sentence or two
+    sections: [{                  // every section in guideRegistry.ts; none for home
+      id, label,
+      spots: string[],            // may be empty
+      text,
+      alsoShows?: [{ app, section }],
+    }],
+  }],
+  links: [{ id, label, url, app, section? }],
+  questions: [{ id, question, answer, action?, links? }],
+  tours: [{ id, question, steps: [{ app, section?, spot?, say }] }],
+}
+```
+
+- **`version`** is a whole number. Raise it when a field is renamed, removed or means something else, and change Glass Atlas first. A new optional field doesn't need it, so a reader should ignore fields it doesn't know. An optional field with no value is left out, never null.
+- **References.** `app` is an app's `id`, `section` is the `id` of a section in that app, and `spot` is one of that section's `spots`. Section ids repeat between apps (`overview`, `stack`), so always use them with the app.
+- **`text`** is plain text, not Markdown. Each line is a statement or a short paragraph, often `Label: value.` A line that ends in a colon is a heading for the lines after it.
+- **`alsoShows`** names sections whose text this one shows too. Text is written once in the file.
+- **The resume** is the `cv` app's sections. The phone number is left out.
+- **Links** are the complete list a reply may offer. `app` and `section` say which page already shows the address. All are `https:` except `email`, a `mailto:` with a subject. `links` in a question holds link ids.
+- **Questions** have an `action` of type `open` or `compare`, in the same shape as the table above. Tours have the steps of a `tour` action.
+
+`findProblems()` in `guideContentCheck.ts` runs while the file is built, and any problem fails the build. It refuses a phone number, a postal code, any amount of money, an email address other than the public one, any other address that isn't in `links`, an empty section, and anything over `GUIDE_LIMITS`:
+
+| What | Limit |
+|---|---|
+| The file | 100,000 bytes |
+| A section's `text` | 8,000 characters (the longest is about 4,500) |
+| `summary` / `label` / `question` | 400 / 60 / 120 characters |
+| `answer`, and a tour's `say` | 600 characters |
+| Links / questions / tours / steps in a tour | 30 / 12 / 3 / 8 |
+
+What each section says is set in `SECTION_LINES` in `guideContent.ts`. A section in the registry without an entry there fails the build. Two names a page shows without linking to them are allowed: BFR's public stats address and buddy's own port on the visitor's machine. Waypoint's note about its demo depends on `NEXT_PUBLIC_WAYPOINT_DEMO_URL`, as on the page; the address itself is never in the file.
 
 ### Theme
 

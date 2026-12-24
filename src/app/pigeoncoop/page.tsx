@@ -26,6 +26,7 @@ import {
   PIGEON_FUTURE,
   PIGEON_GITHUB,
   PIGEON_LEAD,
+  PIGEON_NO_RELEASE,
   PIGEON_PLANNED,
   PIGEON_PROGRESS,
   PIGEON_RECORDS,
@@ -193,10 +194,7 @@ export default function PigeonCoop() {
                   { label: "GitHub", address: PIGEON_GITHUB.label, href: PIGEON_GITHUB.href },
                 ]}
               />
-              <p>
-                There is no release to download yet. Issues and feedback are welcome on the
-                repository.
-              </p>
+              <p>{PIGEON_NO_RELEASE}</p>
             </Section>
           </Body>
         </>

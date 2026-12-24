@@ -133,6 +133,9 @@ export const BFR_INVOCATIONS: { day: string; value: number; phase: "before" | "a
   { day: "20 Oct", value: 345_280, phase: "after" },
 ];
 
+export const BFR_INVOCATIONS_NOTE =
+  "Vercel function invocations, 14–20 October 2026. The static menus shipped during the 15th.";
+
 export const BFR_SCALING_HEADLINE = "What I've changed since launch";
 
 export const BFR_SCALING_SUMMARY =
@@ -247,6 +250,8 @@ export const BFR_HOSTING_USAGE: { label: string; used: number; included: number 
 export const BFR_HOSTING = {
   title: "What it uses in a month",
   lead: "BFR is free and non-commercial, so I need to keep hosting cheap. In its first month on the paid database plan it went past two of the plan's limits.",
+  chart: "One month of database hosting",
+  measured: "Measured on Supabase, 14 October to 14 November 2026.",
 } as const;
 
 export const BFR_RELEASING = {
@@ -440,6 +445,20 @@ export const BFR_BATTLE = {
   fairness:
     "The battle runs at a fixed 60 ticks a second, whatever the screen does, so the same taps always give the same result. The server relies on that when it replays a battle.",
 } as const;
+
+export const BFR_TURN: { label: string; value: string }[] = [
+  { label: "Order", value: "Each unit acts once, then the enemies do" },
+  { label: "Attack", value: "Tap. Hits can drop crystals that charge an ally" },
+  { label: "Special", value: "Swipe up once a unit is charged" },
+  { label: "Guard", value: "Swipe down" },
+  {
+    label: "Elements",
+    value:
+      "Fire beats Earth, Earth beats Thunder, Thunder beats Water, Water beats Fire. Light and Dark beat each other",
+  },
+];
+
+export const BFR_SOURCE = "The repository is private.";
 
 export const BFR_ACTIVITY_TITLE = "Two weeks of play";
 

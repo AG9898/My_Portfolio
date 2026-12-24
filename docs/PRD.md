@@ -6,7 +6,7 @@
 > |---|---|
 > | Shipped | V1 complete — boot, persistent shell, window manager, 5 core app windows, motion, mobile fallback, wallpaper themes. |
 > | In Progress | V2 — project shortcut windows, static showcases for private apps, Projects sidebar filtering, and project content expansion. |
-> | In progress | Phase 5 — the guide: an assistant that answers for Aden and operates the desktop. The interface is built with scripted answers and hidden in production; `V3_001` to `V3_004` connect it. |
+> | In progress | Phase 5 — the guide: an assistant that answers for Aden and operates the desktop. The interface is built with scripted answers and hidden in production, and the content file it answers from is published; `V3_002` to `V3_004` connect it. |
 > | Shipped | Phase 6 — new window contents and app icons, plus a page view of the same content. |
 > | Planned | Further content updates and project additions as portfolio grows. |
 

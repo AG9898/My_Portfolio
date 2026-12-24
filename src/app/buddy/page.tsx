@@ -19,11 +19,13 @@ import {
   Section,
   StackList,
   AppHeader,
+  WithCode,
 } from "@/app/components/WindowContent/parts";
 import PetSprite from "./PetSprite";
 import TerminalSimulator from "./TerminalSimulator";
 import {
   AGENT_EVENTS,
+  BUDDY_AFTER_INSTALL,
   BUDDY_BUILT,
   BUDDY_FACTS,
   BUDDY_DOES,
@@ -212,9 +214,7 @@ export default function Buddy() {
             <Section title="Install">
               <CommandLine command={BUDDY_INSTALL} />
               <p>
-                Then run <code className="font-mono text-[13px]">buddy hooks install</code> to
-                connect it to your agent, and{" "}
-                <code className="font-mono text-[13px]">buddy start</code> to see it.
+                <WithCode text={BUDDY_AFTER_INSTALL} />
               </p>
             </Section>
             <Section title="Links">

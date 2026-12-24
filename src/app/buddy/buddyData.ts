@@ -31,6 +31,10 @@ export const BUDDY_LINKS = {
 
 export const BUDDY_INSTALL = "npm install -g @ag9898/buddy"
 
+/** Backticks mark the commands. */
+export const BUDDY_AFTER_INSTALL =
+  "Then run `buddy hooks install` to connect it to your agent, and `buddy start` to see it."
+
 export type PetId = "ragdoll" | "penguin"
 
 /** The two pets that ship with buddy. */

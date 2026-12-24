@@ -378,6 +378,12 @@ export const PIGEON_FUTURE = {
   text: "The first version was a desktop app where you drew a workflow and it ran the agents. In the new one, your coding assistant runs the agents and PigeonCoop shows them. Each session is a pixel-art character, standing at the desk for the step it's on.",
 } as const;
 
+export const PIGEON_SAMPLE_NOTE =
+  "A made-up session, drawn for this page to show what the record holds.";
+
+export const PIGEON_NO_RELEASE =
+  "There is no release to download yet. Issues and feedback are welcome on the repository.";
+
 /** Captions must keep saying which of these are designs and prototypes. */
 export const PIGEON_SHOTS = {
   workspace: {

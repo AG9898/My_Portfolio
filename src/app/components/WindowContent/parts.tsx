@@ -257,6 +257,19 @@ export function Point({
   );
 }
 
+/** Text from a data file, with anything between backticks set as code. */
+export function WithCode({ text }: { text: string }) {
+  return text.split("`").map((part, index) =>
+    index % 2 === 1 ? (
+      <code key={index} className="font-mono text-[13px]">
+        {part}
+      </code>
+    ) : (
+      part
+    )
+  );
+}
+
 export function Note({ children }: { children: ReactNode }) {
   return <p className="text-[12px] leading-[1.55] text-ink-soft">{children}</p>;
 }

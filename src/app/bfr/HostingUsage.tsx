@@ -1,5 +1,5 @@
 import { GROUP } from "@/app/components/WindowContent/parts";
-import { BFR_HOSTING_USAGE } from "./bfrData";
+import { BFR_HOSTING, BFR_HOSTING_USAGE } from "./bfrData";
 
 /** One month's use against what the plan covers. The scale is shared by both rows. */
 export default function HostingUsage() {
@@ -8,10 +8,9 @@ export default function HostingUsage() {
   return (
     <figure className={`${GROUP} p-4`}>
       <figcaption>
-        <p className="font-medium">One month of database hosting</p>
+        <p className="font-medium">{BFR_HOSTING.chart}</p>
         <p className="text-[12px] text-ink-soft">
-          Measured on Supabase, 14 October to 14 November 2026. The line marks what the plan
-          includes.
+          {BFR_HOSTING.measured} The line marks what the plan includes.
         </p>
       </figcaption>
       <dl className="mt-4 space-y-3.5">

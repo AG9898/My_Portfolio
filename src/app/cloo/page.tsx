@@ -34,6 +34,7 @@ import {
   CLOO_STACK,
   CLOO_STATUS_FACTS,
   CLOO_STATUS_TITLE,
+  CLOO_WORKSPACE_NOTE,
   type ClooSection,
 } from "./clooData"
 
@@ -55,8 +56,7 @@ export default function ClooPage() {
         content: (
           <div className="relative flex h-full flex-col overflow-y-auto">
             <p className="shrink-0 border-b border-rule px-3 py-1.5 text-[12px] leading-[1.45] text-ink-soft">
-              {CLOO_PROJECT.label}. Cloo itself is {CLOO_PROJECT.status.toLowerCase()} and runs on{" "}
-              {CLOO_PROJECT.platform}.{" "}
+              {CLOO_WORKSPACE_NOTE}{" "}
               <TextButton onClick={() => setActive("overview")}>What it is</TextButton>
             </p>
             <div className="min-h-[260px] flex-1 [color-scheme:dark]">

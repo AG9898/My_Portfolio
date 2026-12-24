@@ -211,6 +211,13 @@ export const GLASS_ATLAS_GAPS = {
     "A language model will answer from its own general knowledge if you let it. To avoid that, the search runs first. If it finds nothing close, the model is never called and the reply says there's no note on that yet.",
 } as const;
 
+/** Backticks mark what is typed. */
+export const GLASS_ATLAS_WRITING =
+  "I write in Markdown with a live preview beside it. Typing `[[` links to another note, and those links help build the map of how the notes relate. I can ask for a critique of a draft before I publish it.";
+
+export const GLASS_ATLAS_ACCESS =
+  "The site and its source are open to everyone. Only the writing desk needs a sign-in.";
+
 export const GLASS_ATLAS_MAP = {
   title: "Seven notes, and how they connect",
   lead: "Some links are ones I wrote. Others are drawn because two notes are close in meaning.",

@@ -125,6 +125,17 @@ export const WEATHER_TASK = {
   note: "A sample for this page. Nothing you enter is saved or sent, and the result isn't an assessment.",
 } as const;
 
+/** The task as the platform runs it, where this page has a short sample. */
+export const WEATHER_TASK_FACTS: { label: string; value: string }[] = [
+  { label: "Trials", value: "14, two at each length from 3 to 9 digits" },
+  { label: "Digits", value: "1 to 9, never repeated within a sequence" },
+  { label: "Timing", value: "One second a digit, with no limit on the answer" },
+  { label: "Marking", value: "All or nothing for each sequence" },
+  { label: "Scores", value: "How many were right, and the longest one that was" },
+];
+
+export const WEATHER_SOURCE = "The repository is private. I can share access on request.";
+
 export const WEATHER_SHOTS = {
   card: {
     src: "/Weather-Wellness/WeatherCard.png",

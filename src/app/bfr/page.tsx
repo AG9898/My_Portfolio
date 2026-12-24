@@ -48,11 +48,13 @@ import {
   BFR_SECTIONS,
   BFR_SERVICES,
   BFR_SNAPSHOT_NOTE,
+  BFR_SOURCE,
   BFR_STACK_GROUPS,
   BFR_STATS,
   BFR_TITLE,
   BFR_TOTALS_NOTE,
   BFR_TO_DATE,
+  BFR_TURN,
   type BfrSection,
 } from "./bfrData";
 
@@ -169,19 +171,7 @@ export default function Bfr() {
               </p>
             </Section>
             <Section title="A turn">
-              <Facts
-                items={[
-                  { label: "Order", value: "Each unit acts once, then the enemies do" },
-                  { label: "Attack", value: "Tap. Hits can drop crystals that charge an ally" },
-                  { label: "Special", value: "Swipe up once a unit is charged" },
-                  { label: "Guard", value: "Swipe down" },
-                  {
-                    label: "Elements",
-                    value:
-                      "Fire beats Earth, Earth beats Thunder, Thunder beats Water, Water beats Fire. Light and Dark beat each other",
-                  },
-                ]}
-              />
+              <Facts items={BFR_TURN} />
             </Section>
           </Body>
         </>
@@ -271,7 +261,7 @@ export default function Bfr() {
               />
             </Section>
             <Section title="Source">
-              <p>The repository is private.</p>
+              <p>{BFR_SOURCE}</p>
               <Note>{BFR_DISCLAIMER}</Note>
             </Section>
           </Body>

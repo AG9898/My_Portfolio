@@ -16,11 +16,13 @@ import {
   Section,
   StackList,
   AppHeader,
+  WithCode,
 } from "@/app/components/WindowContent/parts";
 import EvidenceGate from "./EvidenceGate";
 import LiveSite from "./LiveSite";
 import NoteMap from "./NoteMap";
 import {
+  GLASS_ATLAS_ACCESS,
   GLASS_ATLAS_BUILT,
   GLASS_ATLAS_GAPS,
   GLASS_ATLAS_HIGHLIGHTS,
@@ -31,6 +33,7 @@ import {
   GLASS_ATLAS_ROUTE,
   GLASS_ATLAS_SECTIONS,
   GLASS_ATLAS_STACK,
+  GLASS_ATLAS_WRITING,
   QUESTION_KINDS,
   type GlassAtlasSection,
 } from "./glassAtlasData";
@@ -83,10 +86,7 @@ export default function GlassAtlas() {
             </Section>
             <Section title="Writing">
               <p>
-                I write in Markdown with a live preview beside it. Typing{" "}
-                <code className="font-mono text-[13px]">[[</code> links to another note, and those
-                links help build the map of how the notes relate. I can ask for a critique of a
-                draft before I publish it.
+                <WithCode text={GLASS_ATLAS_WRITING} />
               </p>
             </Section>
           </Body>
@@ -147,9 +147,7 @@ export default function GlassAtlas() {
                   },
                 ]}
               />
-              <p>
-                The site and its source are open to everyone. Only the writing desk needs a sign-in.
-              </p>
+              <p>{GLASS_ATLAS_ACCESS}</p>
             </Section>
           </Body>
         </>

@@ -12,7 +12,8 @@
     "publish:resume": "npm run export:cv && npm run sync:resume",
     "analyze": "ANALYZE=true npm run build",
     "performance": "npm run build && npm run start",
-    "bundle-analyzer": "cross-env ANALYZE=true npm run build"
+    "bundle-analyzer": "cross-env ANALYZE=true npm run build",
+    "test": "vitest run"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "^2.1.16",
@@ -39,6 +40,7 @@
     "postcss": "^8.5.6",
     "puppeteer": "^24.43.1",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

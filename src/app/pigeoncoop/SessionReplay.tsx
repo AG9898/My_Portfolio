@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Pause, Play, SkipBack, StepBack, StepForward } from "lucide-react";
 import {
+  PIGEON_SAMPLE_NOTE,
   QUIET_STEP,
   SESSION_RECORDS,
   SESSION_TRACKS,
@@ -190,8 +191,7 @@ export default function SessionReplay() {
         </div>
       </div>
       <figcaption className="mt-2 text-[12px] leading-[1.5] text-ink-soft">
-        A made-up session, drawn for this page to show what the record holds. Drag the slider to go
-        back through it.
+        {PIGEON_SAMPLE_NOTE} Drag the slider to go back through it.
       </figcaption>
     </figure>
   );
