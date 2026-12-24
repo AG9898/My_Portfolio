@@ -32,11 +32,10 @@ export default function CV() {
     const scroller = scrollerRef.current;
     const section = scroller?.querySelector(`#${id}`);
     if (!scroller || !section) return null;
-    return (
-      section.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top +
-      scroller.scrollTop
-    );
+    const box = scroller.getBoundingClientRect();
+    // The window grows out of its icon, so at first everything measures small.
+    const scale = box.height / scroller.offsetHeight || 1;
+    return (section.getBoundingClientRect().top - box.top) / scale + scroller.scrollTop;
   }
 
   function goTo(id: CvSection) {
@@ -61,7 +60,8 @@ export default function CV() {
       setActive(SECTIONS[SECTIONS.length - 1].id);
       return;
     }
-    const line = scroller.scrollTop + scroller.clientHeight / 4;
+    // Just below where goTo stops. Further down, a short section would be passed over.
+    const line = scroller.scrollTop + SCROLL_MARGIN * 2;
     const passed = SECTIONS.filter((section) => (getOffset(section.id) ?? Infinity) <= line);
     setActive(passed[passed.length - 1]?.id ?? "contact");
   }
@@ -128,6 +128,7 @@ export default function CV() {
             the résumé from adding a second scrollbar to the window. */}
         <div
           ref={scrollerRef}
+          data-scrolls-to-sections
           onScroll={updateActive}
           className="relative min-w-0 flex-1 overflow-y-auto bg-paper-raised p-3 win-md:p-5"
         >

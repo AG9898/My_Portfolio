@@ -53,7 +53,7 @@ export default function GlassAtlasSection() {
             <p className="max-w-[62ch] text-ink-soft">
               {GLASS_ATLAS_BUILT.lead}
             </p>
-            <FoldPart title="Four kinds of question">
+            <FoldPart title="Five kinds of question">
               <Facts items={QUESTION_KINDS} />
             </FoldPart>
             <FoldPart title="Where a question goes">

@@ -20,7 +20,7 @@ export default function EvidenceGate() {
     <div>
       <fieldset>
         <legend className="text-[14px] font-medium">
-          A visitor asks a question. How well do my notes cover it?
+          A visitor asks about a topic. How well do my notes cover it?
         </legend>
         <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-2">
           {EVIDENCE_LEVELS.map((option) => (

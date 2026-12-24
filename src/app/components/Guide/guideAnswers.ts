@@ -63,7 +63,7 @@ export const GUIDE_QUESTIONS: readonly GuideQuestion[] = [
     id: "rag",
     question: "Have you built anything with RAG?",
     answer:
-      "Yes, Glass Atlas is the clearest example. Its assistant searches my notes by meaning, and by title, tags and category. If the notes don't cover a question, it says so.",
+      "Yes, Glass Atlas is the clearest example. Its assistant searches my notes by meaning, and by title, tags and category. Questions about my work are answered from this portfolio. If neither covers a question, it says so.",
     action: { type: "open", app: "glass-atlas", section: "about", spot: "highlights" },
     links: ["glass-atlas-site"],
   },

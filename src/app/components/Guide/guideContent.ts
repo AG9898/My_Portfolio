@@ -172,7 +172,7 @@ const SECTION_LINES: Record<AppId, Record<string, readonly string[]>> = {
     ],
     stack: [
       atlas.GLASS_ATLAS_BUILT.lead,
-      ...under("Four kinds of question", facts(atlas.QUESTION_KINDS)),
+      ...under("Five kinds of question", facts(atlas.QUESTION_KINDS)),
       ...under("Where a question goes", route(atlas.GLASS_ATLAS_ROUTE)),
       ...under("Built with", stack(atlas.GLASS_ATLAS_STACK)),
     ],

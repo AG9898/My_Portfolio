@@ -22,6 +22,8 @@ import GuideText, { toPlainText } from "./GuideText";
 const SCROLL_SLACK = 6;
 /** Closer to the end than this, the conversation keeps up with new text. */
 const END_SLACK = 40;
+/** Later than this after the page was asked for, someone may be reading it. */
+const SETTLING_MS = 5_000;
 
 const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -152,6 +154,7 @@ export default function GuidePane() {
     isReplying,
     isStartingOver,
     isContinuing,
+    arrival,
     send,
     retry,
     stop,
@@ -192,13 +195,28 @@ export default function GuidePane() {
     }
   }, [isOpen]);
 
+  // AnimatePresence warns about a ref on its child.
+  const getPane = () => rootRef.current?.querySelector<HTMLElement>("[data-guide-pane]");
+
+  // A link on Glass Atlas led here, so the keyboard goes on in the conversation.
+  // Not in the field, where a phone would bring its keyboard up, and not when
+  // someone has already begun with the page.
+  useEffect(() => {
+    if (!isContinuing || performance.now() > SETTLING_MS) return;
+    // Once the pane is there.
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== document.body || navigator.userActivation?.hasBeenActive) return;
+      getPane()?.focus({ preventScroll: true });
+    });
+  }, [isContinuing]);
+
   if (!GUIDE_ENABLED) return null;
 
   /** For when the button that was pressed goes away. */
   function focusPane() {
     // On a phone, focusing the field would bring the keyboard up over the page.
     if (canShowDesktop()) inputRef.current?.focus();
-    else rootRef.current?.querySelector<HTMLElement>("[data-guide-pane]")?.focus();
+    else getPane()?.focus();
   }
 
   function handleOpen() {
@@ -357,7 +375,8 @@ export default function GuidePane() {
               )}
             </div>
             <p className="sr-only" aria-live="polite">
-              {isBusy ? "" : getAnnouncement(messages)}
+              {/* The visitor has read a conversation that came along, so only say that it did. */}
+              {isBusy ? "" : arrival && arrival.lastId === last?.id ? arrival.text : getAnnouncement(messages)}
             </p>
 
             {tour && (

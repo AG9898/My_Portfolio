@@ -80,6 +80,10 @@ export const QUESTION_KINDS: { label: string; value: string }[] = [
     label: "The notes as a set",
     value: '"How many have you written?" is read from the list of notes, and the model words it',
   },
+  {
+    label: "My projects, work or studies",
+    value: "Answered from this portfolio unless the notes cover it, with a link here",
+  },
   { label: "Anything else", value: "A search, then an answer only if the notes cover it" },
 ];
 
@@ -171,7 +175,7 @@ export const GLASS_ATLAS_ROUTE: { name: string; detail: string }[] = [
   {
     name: "OpenRouter",
     detail:
-      "Writes the answer. When the search doesn't find enough to answer from, it is asked to point to nearby notes instead.",
+      "Writes the answer. When the search doesn't find enough, and the question isn't about my work, it is asked to point to nearby notes instead.",
   },
 ];
 
@@ -201,7 +205,7 @@ export const GLASS_ATLAS_REASON =
 export const GLASS_ATLAS_GAPS = {
   title: "When the notes don't cover it.",
   detail:
-    "A language model will answer from its own general knowledge if you let it. To avoid that, the search runs first. If it finds nothing close, the model gets a list of my notes and is asked to point to nearby ones, not to answer.",
+    "A language model will answer from its own general knowledge if you let it. To avoid that, the search runs first. If it finds nothing close, the model gets a list of my notes and is asked to point to nearby ones, not to answer. Questions about my work are answered from this portfolio instead.",
 } as const;
 
 /** Backticks mark what is typed. */
@@ -219,5 +223,5 @@ export const GLASS_ATLAS_MAP = {
 
 export const GLASS_ATLAS_BUILT = {
   title: "How a question gets answered",
-  lead: "The search runs before the model does. The model gets the passages that were found, and is told to answer only from those.",
+  lead: "The search runs before the model does. The model gets the passages that were found, or this portfolio's text when the question is about my work, and is told to answer only from that.",
 } as const;

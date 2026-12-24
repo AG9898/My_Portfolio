@@ -34,6 +34,8 @@ import {
 } from "./guideActions";
 import { findWritten } from "./guideAnswers";
 import {
+  ARRIVAL_NOTES,
+  continueConversation,
   readConversation,
   readToken,
   saveConversation,
@@ -59,6 +61,8 @@ interface GuideContextValue {
   isStartingOver: boolean;
   /** A conversation from Glass Atlas is being fetched. */
   isContinuing: boolean;
+  /** What came of fetching it, and the last message that was there then. */
+  arrival: { text: string; lastId: number } | null;
   send: (text: string) => void;
   /** Asks the last question again. */
   retry: () => void;
@@ -85,6 +89,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const [isReplying, setIsReplying] = useState(false);
   const [isStartingOver, setIsStartingOver] = useState(false);
   const [isContinuing, setIsContinuing] = useState(false);
+  const [arrival, setArrival] = useState<GuideContextValue["arrival"]>(null);
   const [tour, setTour] = useState<GuideContextValue["tour"]>(null);
 
   const windowState = useRef(state);
@@ -433,15 +438,18 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     void import("./guideApi")
       .then(({ exchangeHandoff }) => exchangeHandoff(code), () => [])
       .then((carried) => {
-        const note: SavedMessage = carried.length
+        const note: Extract<SavedMessage, { role: "note" }> = carried.length
           ? // It goes when the last of them does.
-            { role: "note", text: "Continued from Glass Atlas", at: carried[carried.length - 1].at }
-          : { role: "note", text: "Your conversation on Glass Atlas couldn't be opened here", at: Date.now() };
+            { role: "note", text: ARRIVAL_NOTES.continued, at: carried[carried.length - 1].at }
+          : { role: "note", text: ARRIVAL_NOTES.failed, at: Date.now() };
         running.current = null;
         setIsContinuing(false);
         // After whatever this tab had, which stays to be read.
         const added = [note, ...carried].map((message) => ({ ...message, id: ++counter.current }));
-        setMessages((current) => [...current, ...added]);
+        setMessages((current) =>
+          carried.length ? continueConversation(current, added) : [...current, ...added]
+        );
+        setArrival({ text: note.text, lastId: counter.current });
       });
   }, []);
 
@@ -460,6 +468,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       isReplying,
       isStartingOver,
       isContinuing,
+      arrival,
       send,
       retry,
       stop,
@@ -476,6 +485,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       isReplying,
       isStartingOver,
       isContinuing,
+      arrival,
       send,
       retry,
       stop,

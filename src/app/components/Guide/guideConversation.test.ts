@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findWritten, getSuggestions, GUIDE_QUESTIONS, GUIDE_TOURS } from "./guideAnswers";
 import { settleAction, type GuideSurroundings } from "./guideActions";
-import { readConversation, saveConversation, type GuideMessage } from "./guideConversation";
+import {
+  ARRIVAL_NOTES,
+  continueConversation,
+  readConversation,
+  saveConversation,
+  type GuideMessage,
+} from "./guideConversation";
 import { describeFailure } from "./guideFailures";
 
 const KEY = "portfolio-guide-conversation";
@@ -34,6 +40,34 @@ const MESSAGES: GuideMessage[] = [
   { id: 4, at: NOW - HOUR, role: "note", text: "BFR isn't open" },
   { id: 5, at: NOW - HOUR, role: "failure", failure: { reason: "limit", limit: 50 } },
 ];
+
+describe("a conversation from Glass Atlas", () => {
+  const visitor = (id: number, text: string, at: number): GuideMessage => ({ id, role: "visitor", text, at });
+  const continued = (id: number, at: number): GuideMessage => ({ id, role: "note", text: ARRIVAL_NOTES.continued, at });
+  const texts = (messages: GuideMessage[]) => messages.map((m) => (m.role === "failure" ? "failure" : m.text));
+
+  it("goes under what the tab had", () => {
+    const carried = [continued(6, NOW), visitor(7, "What is BFR?", NOW)];
+    expect(continueConversation(MESSAGES, carried)).toEqual([...MESSAGES, ...carried]);
+  });
+
+  it("is not shown twice when it comes along again, with more in it", () => {
+    const first = [continued(1, NOW - HOUR), visitor(2, "What is BFR?", NOW - HOUR)];
+    const askedHere = visitor(3, "And Cloo?", NOW);
+    const again = [continued(4, NOW), visitor(5, "What is BFR?", NOW - HOUR), visitor(6, "And buddy?", NOW)];
+    expect(texts(continueConversation([...first, askedHere], again))).toEqual([
+      "And Cloo?",
+      ARRIVAL_NOTES.continued,
+      "What is BFR?",
+      "And buddy?",
+    ]);
+  });
+
+  it("keeps the same question when it was asked at another time", () => {
+    const here = visitor(1, "What is BFR?", NOW - HOUR);
+    expect(continueConversation([here], [visitor(2, "What is BFR?", NOW)])).toHaveLength(2);
+  });
+});
 
 describe("the saved conversation", () => {
   it("comes back as it was", () => {

@@ -61,7 +61,10 @@ export function showSpot(
     if (!spot) {
       if (!root || !scrollToTop) return;
       root.querySelectorAll("*").forEach((el) => {
-        if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior });
+        // In some windows a section is a place to scroll to, and the window has done that.
+        if (el.scrollTop > 0 && !el.hasAttribute("data-scrolls-to-sections")) {
+          el.scrollTo({ top: 0, behavior });
+        }
       });
       return;
     }

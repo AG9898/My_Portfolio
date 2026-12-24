@@ -408,3 +408,9 @@ the check. See "The content file" in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.
 `router.push` fetches the route. If that fails it falls back to a normal page load, which offline is the
 browser's error page. `WindowManagerProvider` therefore only changes the address when the browser is
 offline. Online it still uses the router, because project routes have titles of their own.
+
+### 2026-12-24 — A Window Measures Small While It Opens
+
+Windows grow out of their icon with a `transform`, so `getBoundingClientRect()` inside one is scaled
+down for the first half second, while `scrollTop` and `offsetHeight` aren't. A page that scrolls to a
+section as it opens has to divide by that scale, as `getOffset` in the CV page does.

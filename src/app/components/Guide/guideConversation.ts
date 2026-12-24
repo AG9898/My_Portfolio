@@ -81,6 +81,34 @@ export function readConversation(now = Date.now()): SavedMessage[] {
   return messages;
 }
 
+/** The line above a conversation from Glass Atlas, or in place of one. */
+export const ARRIVAL_NOTES = {
+  continued: "Continued from Glass Atlas",
+  failed: "Your conversation on Glass Atlas couldn't be opened here",
+} as const;
+
+/**
+ * Adds a conversation from Glass Atlas under this tab's own. Someone who went
+ * back there and came here again brings along what this tab already shows, so
+ * that is only kept in its new place, with one line above it.
+ */
+export function continueConversation(
+  current: readonly GuideMessage[],
+  carried: readonly GuideMessage[]
+): GuideMessage[] {
+  const describe = (message: GuideMessage) =>
+    JSON.stringify([message.role, message.role === "failure" ? null : message.text, message.at]);
+  const repeated = new Set(carried.map(describe));
+  const notes: string[] = Object.values(ARRIVAL_NOTES);
+  return [
+    ...current.filter(
+      (message) =>
+        !repeated.has(describe(message)) && !(message.role === "note" && notes.includes(message.text))
+    ),
+    ...carried,
+  ];
+}
+
 function parseMessage(value: unknown): SavedMessage | null {
   const { role, text, at, ...rest } = Object(value) as Record<string, unknown>;
   if (typeof at !== "number") return null;

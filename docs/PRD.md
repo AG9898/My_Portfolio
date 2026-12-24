@@ -6,7 +6,7 @@
 > |---|---|
 > | Shipped | V1 complete — boot, persistent shell, window manager, 5 core app windows, motion, mobile fallback, wallpaper themes. |
 > | In Progress | V2 — project shortcut windows, static showcases for private apps, Projects sidebar filtering, and project content expansion. |
-> | In progress | Phase 5 — the guide: an assistant that answers for Aden and operates the desktop. It is connected to Glass Atlas and hidden until its address is set; `V3_003` and `V3_004` are left. |
+> | In progress | Phase 5 — the guide: an assistant that answers for Aden and operates the desktop. It is finished and tested with Glass Atlas, and hidden until its address is set. What is left is the release, in [`guide-release.md`](guide-release.md). |
 > | Shipped | Phase 6 — new window contents and app icons, plus a page view of the same content. |
 > | Planned | Further content updates and project additions as portfolio grows. |
 
@@ -67,12 +67,12 @@ Build a memorable frontend portfolio where the browser behaves like a macOS desk
 An assistant in a small pane at the bottom right. It answers questions about Aden's work in the first person, and it **operates the desktop as part of the answer**: asked about PigeonCoop, it opens the PigeonCoop window at the relevant part while it explains.
 
 - **Everyone gets it.** Direct visitors see a small closed button. Visitors handed over from Glass Atlas arrive with the pane open, their conversation carried over, and the boot sequence skipped.
-- **It acts through a fixed set of actions** — open a window at a section, put two windows side by side, close a window, offer a tour, offer a link. It cannot do anything else to the page. See the action contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#the-guide-approved-not-yet-in-production).
+- **It acts through a fixed set of actions** — open a window at a section, put two windows side by side, close a window, offer a tour, offer a link. It cannot do anything else to the page. See the action contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#the-guide).
 - **It knows what the visitor is looking at.** "What is this built with?" is answered for the focused window.
 - **Tours move only when asked.** The first stop opens; after that the visitor presses Next, Back, or Stop.
 - **The visitor stays in charge.** Every action leaves a line in the conversation saying what was opened, and pressing it opens that window again. The guide never opens an external site by itself and never closes a window unless asked to.
 - **It only uses public content**: the resume and what the project windows already say. The phone number is excluded. Salary and availability questions are pointed at Contact.
-- **Phones** get the same conversation as a bottom sheet. Actions scroll to project cards, because there are no windows there.
+- **Phones** get the same conversation as a bottom sheet. Actions scroll to the right section, because there are no windows there.
 - **If the chat service is unavailable, the portfolio works exactly as it does without it.**
 - The daily message limit is shared with Glass Atlas: 50 per visitor.
 

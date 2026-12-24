@@ -279,9 +279,9 @@ Every address can show the desktop or the page. Rationale: RESOLVED-09.
 - **Previews.** `siteMetadata.ts` builds titles and descriptions from the project data; each project has a small `layout.tsx` for its own. All addresses share one canonical URL, because they serve the same document.
 - **One server document, two views.** Both are rendered on the server and the unused one is dropped after hydration, so avoid ids in shared demos: they would appear twice.
 
-### The Guide (approved, not yet in production)
+### The Guide
 
-An assistant that answers for Aden and operates the desktop. It is shown only when `NEXT_PUBLIC_GUIDE_API_URL` is set, and asks Glass Atlas at that address. The requests and the stream are specified in `docs/GUIDE_API.md` in the Glass Atlas repository. Rationale: RESOLVED-07, RESOLVED-08, RESOLVED-11 and RESOLVED-12.
+An assistant that answers for Aden and operates the desktop. It is shown only when `NEXT_PUBLIC_GUIDE_API_URL` is set, and asks Glass Atlas at that address. [`guide-release.md`](guide-release.md) says how it goes live. The requests and the stream are specified in `docs/GUIDE_API.md` in the Glass Atlas repository. Rationale: RESOLVED-07, RESOLVED-08, RESOLVED-11 and RESOLVED-12.
 
 | File in `src/app/components/Guide/` | What it holds |
 |---|---|
@@ -325,6 +325,7 @@ runAction() ──► windowReducer (open / resize / close) ──► section re
 - **Validation runs twice.** Glass Atlas checks actions before sending them, and the portfolio checks again before running them. Never pass an id from a reply into a selector, route, or URL without a registry lookup. `settleAction` then fits the action to where the visitor is: it won't switch a small screen to the desktop or close a window that isn't there, and leaves a line saying so.
 - **Section requests.** Pages own their active section. A page opts in with one hook that applies a requested section and otherwise leaves its state alone, so the window's own tabs keep working as before.
 - **Page view (Phase 6).** Every app and section has a matching place on the page. In that view `open` scrolls there, unfolds it if needed and rings it, `compare` goes to the first place and offers the second as a button, and `close` does nothing. The conversation sits above both views, so it survives a switch. `view` is refused with an explanation on screens too small for the desktop.
+- **The CV scrolls.** Its sections are places in one document, so its page does the scrolling. `data-scrolls-to-sections` tells the spotlight not to put such a window back at the top.
 - **Placement.** Windows opened by the guide are placed in the free area beside the pane. A window the visitor has already arranged is only moved if the pane would cover it.
 - **Context.** Each message carries the view, whether a desktop is possible, and the focused app and section, so "what is this built with?" needs no project name. Glass Atlas knows only the questions it answered itself. A follow-up to a written answer is sent as it is, and the place that answer opened says what it is about.
 - **Timing.** Actions are sent as soon as they are known, before the reply text finishes, so the window opens while the answer is being read. Glass Atlas saves an answer just after its end, so the next request waits for the stream to close.
@@ -333,6 +334,8 @@ runAction() ──► windowReducer (open / resize / close) ──► section re
 - **Handoff.** `/<route>#handoff=<code>` opens that route with the pane open and the visitor's conversation from Glass Atlas in it. There is no boot sequence and no model request. `/<route>?handoff=<code>` works the same, but see below.
   - The tab's earlier guide messages stay above, then "Continued from Glass Atlas", then the conversation. The next question belongs to that one (RESOLVED-12). Questions wait while the code is exchanged, 10 seconds at most.
   - A message keeps the time it was sent on Glass Atlas, so this copy expires with the original.
+  - Someone who goes back, asks more and comes again brings the earlier messages along too. `continueConversation()` drops the tab's own copy of those, so each shows once.
+  - Focus moves to the pane, so the keyboard and a screen reader start at the conversation, unless the visitor has already pressed or clicked something or the page took longer than five seconds. Only the line about the conversation is announced, not all of it.
   - With a used or expired code, or no connection, the guide opens as usual with one line saying that the conversation couldn't be opened.
 - **Keeping the code secret.** It works for five minutes and only once.
   - The first script in `<head>` takes it out of the address, before the router or any other script reads it. From then on it is only in memory, until it is sent in the body of the exchange.

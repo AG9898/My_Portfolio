@@ -98,15 +98,18 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] A reload keeps the conversation without a request. Starting over clears it here and on Glass Atlas.
 - [ ] HTML in a reply shows as text, and a link to an unlisted address is only words.
 - [ ] Focus stays in the pane after a suggestion, Stop, Try again, Start over and the end of a tour.
-- [ ] Every app and section in the registry opens from a typed request, at the right section.
+- [ ] Every app and section in the registry opens from a typed request, at the right section. Check the CV by where it has scrolled to, the first time it opens and again.
 - [ ] A window opened by the guide does not sit under the pane.
 - [ ] "What is this built with?" answers for the focused window.
 - [ ] Two windows open side by side when a comparison is asked for.
 - [ ] A tour opens its first stop, then moves only on Next or Back; Stop ends it and leaves windows open.
 - [ ] An action naming an unknown app or section is ignored and the reply still shows.
-- [ ] Typing focus stays in the message box after an action.
+- [ ] Typing focus stays in the message box after an action, also for Cloo, which takes focus when it is opened any other way.
+- [ ] axe-core finds nothing serious in the pane: at the start, with an answer and its links, after a failure, and during a tour.
 - [ ] `/bfr#handoff=<code>` and `/bfr?handoff=<code>`, on a first visit: no boot sequence, BFR clear of the pane, the conversation under "Continued from Glass Atlas", nothing left in the address bar, and one exchange, also in `npm run dev`. Check in WebKit too.
 - [ ] With an earlier guide conversation in the tab, both show, and the next question belongs to the new one.
+- [ ] Going back to Glass Atlas, asking more and coming again shows each message once.
+- [ ] On arrival focus is on the pane and only the line about the conversation is announced. After an earlier key press or click, focus stays where it was. Wait two seconds before running a script in the page: Playwright's own count as a click.
 - [ ] A used code, and no connection, open an ordinary guide with one line about it.
 - [ ] No request except the first page's and the exchange's body has the code, in its address or its `Referer`.
 - [ ] With the API blocked, the rest of the desktop works and the pane explains itself.

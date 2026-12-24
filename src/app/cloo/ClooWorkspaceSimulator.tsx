@@ -548,6 +548,8 @@ export default function ClooWorkspaceSimulator() {
     if (!isDesktopVisible || !window.matchMedia("(pointer: fine)").matches) return
 
     const focusFrame = window.requestAnimationFrame(() => {
+      // Someone who opened this through the guide goes on typing there.
+      if (document.activeElement?.closest("[data-guide-pane]")) return
       inputRef.current?.focus({ preventScroll: true })
     })
     return () => window.cancelAnimationFrame(focusFrame)

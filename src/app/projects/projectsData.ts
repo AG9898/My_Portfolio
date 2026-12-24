@@ -94,7 +94,7 @@ export const PROJECTS: Project[] = [
     status: "Live",
     summary: "My blog, with a chat assistant that can answer for me from what I've published.",
     description:
-      "This is where I publish longer notes. I tied a chat assistant to it, so you can ask what I know about something and get an answer drawn from those notes, with links to them. If I haven't written about it, the assistant says so.",
+      "This is where I publish longer notes. I tied a chat assistant to it, so you can ask what I know about something and get an answer drawn from those notes, with links to them. Questions about my work are answered from this portfolio. If there's nothing about it in either, the assistant says so.",
     stack: ["SvelteKit", "TypeScript", "Postgres + pgvector", "OpenRouter", "Railway"],
     category: "frontend",
     link: "https://glassatlas.dev",

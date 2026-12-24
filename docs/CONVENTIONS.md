@@ -121,7 +121,7 @@ Normative guide for code in this portfolio. Read before writing new UI architect
 
 ### Guide Actions
 
-- The guide changes the desktop only through the action set in [`ARCHITECTURE.md`](ARCHITECTURE.md#the-guide-approved-not-yet-in-production). Add a new ability by adding an action type and its validation, never by giving the model a general-purpose hook.
+- The guide changes the desktop only through the action set in [`ARCHITECTURE.md`](ARCHITECTURE.md#the-guide). Add a new ability by adding an action type and its validation, never by giving the model a general-purpose hook.
 - Run actions through `windowReducer` on the desktop and `scrollToPlace` on the page. The guide keeps no window state of its own.
 - When adding an app, a section, or a tab, update the guide registry in the same change. When adding a section to a page, connect it with the section hook.
 - An answer that mentions windows or tabs needs wording for the page too, because the same reply can be given there.

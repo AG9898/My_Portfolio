@@ -115,7 +115,7 @@ export default function GlassAtlas() {
             lead={GLASS_ATLAS_BUILT.lead}
           />
           <Body>
-            <Section title="Four kinds of question">
+            <Section title="Five kinds of question">
               <Facts items={QUESTION_KINDS} />
             </Section>
             <Section title="Where a question goes">

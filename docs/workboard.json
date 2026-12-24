@@ -2380,7 +2380,7 @@
       "id": "V3_004",
       "title": "Check the finished guide on both sites together",
       "description": "Run both built sites locally and walk through the whole thing as a visitor: ask on Glass Atlas, press the link, carry on here, open, compare, switch views, take the tour, start over. Work through the Guide Checklist in docs/TESTING.md at every width and theme it names. Fix what is wrong here; report anything wrong in Glass Atlas with steps to repeat it. Write docs/guide-release.md with the exact release order, settings and way back.",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "group_id": "V3_GUIDE",
       "depends_on": [

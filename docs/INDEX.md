@@ -15,6 +15,7 @@ Canonical navigation map for this repository's documentation. When adding, remov
 | [`DECISIONS.md`](DECISIONS.md) | Architectural decision log |
 | [`ENV_VARS.md`](ENV_VARS.md) | Environment variable and secret matrix |
 | [`TESTING.md`](TESTING.md) | Verification strategy and testing guidance |
+| [`guide-release.md`](guide-release.md) | Putting the guide live on both sites: order, checks, and the way back |
 | [`CV.md`](CV.md) | CV subsystem: `resume.json` source, on-site + print renderers, PDF export, and verification |
 | [`CLOO.md`](CLOO.md) | Implemented Cloo project showcase: simulator boundary, content, controls, styling, and verification |
 | [`macos-redesign.md`](macos-redesign.md) | Canonical macOS desktop redesign direction |
