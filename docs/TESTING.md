@@ -30,12 +30,12 @@ There is no end-to-end test framework yet.
 
 ## What Is Covered
 
-- `npm run test` checks the guide: its actions, what it reads from the API, its text and links, the pace of an arriving answer, the saved conversation, and its published content file.
+- `npm run test` checks the window reducer where it closes, minimizes and brings back several windows, and the guide: its actions, what it reads from the API, its text and links, the pace of an arriving answer, the saved conversation, and its published content file.
 - `npm run lint` checks ESLint and Next.js lint rules. In a git worktree inside the main checkout it can stop on a plugin conflict between the two `.eslintrc.json` files. Use `ESLINT_USE_FLAT_CONFIG=false npx eslint --no-eslintrc -c .eslintrc.json --resolve-plugins-relative-to . --ext .ts,.tsx,.mts src` there.
 - `npm run build` checks TypeScript integration, route compilation, production bundling, and static build errors.
 
 Not covered yet:
-- Unit tests for reducer behavior.
+- Unit tests for the rest of the reducer: opening, snapping, dragging and the address.
 - End-to-end interaction tests for window dragging, snapping, minimizing, and route focus.
 - Visual regression tests for the desktop and the page view.
 - Automated accessibility tests (axe-core or similar) for focus ring visibility, aria attributes, and keyboard operability.
@@ -75,7 +75,10 @@ Run manually when the desktop shell startup overlay changes:
 | File | What it checks |
 |---|---|
 | `src/app/components/Guide/guideActions.test.ts` | `parseGuideAction` for each action, unknown ids, missing fields, limits, and names such as `__proto__` |
-| `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, stopping, the token with and without storage, the order of requests, and exchanging a code |
+| `src/app/components/Guide/guideCommands.test.ts` | What each command does and says with windows open, minimized, maximized and none, and on the page |
+| `src/app/components/Guide/guidePlacement.test.ts` | Tidying one to all windows at five screen sizes: on screen, clear of the pane, every title bar in reach |
+| `src/app/components/WindowManager/windowReducer.test.ts` | Focus after closing or minimizing several, and bringing them back |
+| `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, commands that come with words or without an end, stopping, the token with and without storage, the order of requests, and exchanging a code |
 | `src/app/components/Guide/guideHandoff.test.ts` | The inline script that takes the code out of the address, that it is given out once, and the referrer rule in `next.config.js` |
 | `src/app/components/Guide/GuideText.test.tsx` | Markdown in replies, HTML shown as text, which addresses may be linked, and that a sample cut after any character shows the beginning of the finished one |
 | `src/app/components/Guide/guidePacing.test.ts` | With time passed by hand: even steps of whole words, the longest delay for uneven lumps, the end of an answer, reduced motion, a hidden tab and stopping |
@@ -108,6 +111,11 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] A window opened by the guide does not sit under the pane.
 - [ ] "What is this built with?" answers for the focused window.
 - [ ] Two windows open side by side when a comparison is asked for.
+- [ ] Commands, at 1024, 1440 and 1920 wide, with a stand-in that sends each one without words: they move windows as the buttons do, and the line says what happened, also with nothing open, minimized or already maximized.
+- [ ] The same command with words in the answer, with an unknown app or field, or in an answer that breaks off, does nothing.
+- [ ] "Reopen them" and "Bring them back" restore size, place, order, section and scroll, once. After a reload the line is there without its button.
+- [ ] After closing everything the address is `/`, a reload opens no window, and Back opens the last one. Home, opened from there, does come back after a reload.
+- [ ] With many windows minimized, the Dock and the pane don't overlap.
 - [ ] A tour opens its first stop, then moves only on Next or Back; Stop ends it and leaves windows open.
 - [ ] An action naming an unknown app or section is ignored and the reply still shows.
 - [ ] Typing focus stays in the message box after an action, also for Cloo, which takes focus when it is opened any other way.
@@ -119,6 +127,7 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] A used code, and no connection, open an ordinary guide with one line about it.
 - [ ] No request except the first page's and the exchange's body has the code, in its address or its `Referer`.
 - [ ] With the API blocked, the rest of the desktop works and the pane explains itself.
+- [ ] On the page and on a phone, commands for windows say there are none, and light and dark works.
 - [ ] On the page and on a phone, actions scroll to the right section and ring the right spot, and the input does not trigger zoom.
 - [ ] Reduced motion: no smooth scrolling, no pulsing spotlight, still dots, and text as it arrives.
 
@@ -147,6 +156,7 @@ Run manually after any window manager change:
 
 - [ ] Open a window, close it, open again — geometry and title are correct; no duplicate window.
 - [ ] Minimize a window, then close a second open window — `focusedId` does not point to the minimized window; next focused window is a visible (non-minimized) one.
+- [ ] Minimize a project window — it shrinks to the end of the Dock, waits there as a small window, and a click brings it back where it was scrolled to.
 - [ ] Maximize a window 5+ times by toggling the green button — window consistently fills desktop area, then restores to previous geometry.
 - [ ] Snap left, then snap right, then restore — geometry returns to the pre-snap position each time.
 - [ ] Open two windows; close the focused one — the remaining window gains focus automatically.

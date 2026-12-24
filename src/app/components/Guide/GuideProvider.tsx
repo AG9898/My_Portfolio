@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { COMPANIONS, COMPANION_IDS, getWindowApp, type AppId } from "../appMetadata";
+import { COMPANIONS, COMPANION_IDS, type AppId } from "../appMetadata";
 import { scrollToPlace } from "../Page/pageScroll";
 import { getPaneRect, useSiteNavigator } from "../View/SiteNavigator";
 import { canShowDesktop, getView } from "../View/viewState";
@@ -27,10 +27,12 @@ import { useWindowManager } from "../WindowManager/WindowManagerProvider";
 import type { WindowGeometry } from "../WindowManager/windowReducer";
 import {
   describeAction,
+  isCommand,
   settleAction,
+  type GuideCommand,
   type GuidePlace,
   type GuideStop,
-  type RunnableAction,
+  type PlaceAction,
 } from "./guideActions";
 import { findWritten } from "./guideAnswers";
 import {
@@ -49,6 +51,7 @@ import { fitInArea, getFreeArea, overlaps, splitArea } from "./guidePlacement";
 import { describePlace } from "./guideRegistry";
 import { takeHandoffCode } from "./guideHandoff";
 import { clearSpotlight, lightUp, showSpot } from "./spotlight";
+import { useGuideCommands } from "./useGuideCommands";
 
 export const GUIDE_ENABLED = Boolean(process.env.NEXT_PUBLIC_GUIDE_API_URL);
 
@@ -69,7 +72,9 @@ interface GuideContextValue {
   /** Ends the answer that is arriving, after the characters that show already. */
   stop: (shown: number) => void;
   startOver: () => void;
-  rerun: (action: RunnableAction) => void;
+  rerun: (action: PlaceAction) => void;
+  /** Brings back the windows of a message, once. */
+  undo: (message: GuideMessage) => void;
   tour: { steps: readonly GuideStop[]; index: number } | null;
   goToStop: (index: number) => void;
   stopTour: () => void;
@@ -84,6 +89,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const { state, dispatch } = useWindowManager();
   const { getCurrentPlace, openWindow, switchView } = useSiteNavigator();
   const openCompanion = useOpenCompanion();
+  const { run: runCommand, putBack } = useGuideCommands();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<GuideMessage[]>(UNREAD);
   const [isReplying, setIsReplying] = useState(false);
@@ -148,7 +154,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   );
 
   const runAction = useCallback(
-    (action: RunnableAction) => {
+    (action: PlaceAction) => {
       clearSpotlight();
       markCompared([]);
 
@@ -170,25 +176,17 @@ export function GuideProvider({ children }: { children: ReactNode }) {
         case "view":
           if (action.view !== getView()) switchView(action.view, action.place);
           else if (action.place) goTo(action.place);
-          return;
-        case "close":
-          if (getView() !== "desktop") return;
-          // Asked to close an app, close all of it.
-          for (const { id } of windowState.current.openWindows) {
-            if (getWindowApp(id) === action.app) dispatch({ type: "close", payload: { id } });
-          }
       }
     },
-    [dispatch, goTo, switchView]
+    [goTo, switchView]
   );
 
   /** The action to run here, after leaving a line if it can't be done as asked. */
   const settle = useCallback(
-    (asked: RunnableAction) => {
+    (asked: PlaceAction) => {
       const { action, note } = settleAction(asked, {
         view: getView(),
         hasDesktop: canShowDesktop(),
-        openApps: windowState.current.openWindows.map((w) => getWindowApp(w.id)),
       });
       if (note) add({ role: "note", text: note });
       return action;
@@ -197,14 +195,20 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   );
 
   const perform = useCallback(
-    (asked: RunnableAction) => {
+    (asked: PlaceAction | GuideCommand) => {
+      if (isCommand(asked)) {
+        clearSpotlight();
+        markCompared([]);
+        add({ role: "note", ...runCommand(asked) });
+        return;
+      }
       const action = settle(asked);
       if (!action) return;
       const view = getView();
       if (action.type === "compare" && view === "page") {
         // The page has one column, so go to the first and offer the second.
-        const first: RunnableAction = { type: "open", ...action.left };
-        const second: RunnableAction = { type: "open", ...action.right };
+        const first: PlaceAction = { type: "open", ...action.left };
+        const second: PlaceAction = { type: "open", ...action.right };
         runAction(first);
         add({ role: "action", text: describeAction(first, view), action: first });
         add({
@@ -217,11 +221,21 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       runAction(action);
       add({ role: "action", text: describeAction(action, view), action });
     },
-    [add, runAction, settle]
+    [add, runAction, runCommand, settle]
+  );
+
+  const undo = useCallback(
+    (message: GuideMessage) => {
+      if (message.role !== "note" || !message.undo) return;
+      const { id, at, role, text, undo } = message;
+      setMessages((current) => current.map((m) => (m.id === id ? { id, at, role, text } : m)));
+      add({ role: "note", text: putBack(undo) });
+    },
+    [add, putBack]
   );
 
   const rerun = useCallback(
-    (asked: RunnableAction) => {
+    (asked: PlaceAction) => {
       const action = settle(asked);
       if (action) runAction(action);
     },
@@ -484,6 +498,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       stop,
       startOver,
       rerun,
+      undo,
       tour,
       goToStop,
       stopTour,
@@ -501,6 +516,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       stop,
       startOver,
       rerun,
+      undo,
       tour,
       goToStop,
       stopTour,

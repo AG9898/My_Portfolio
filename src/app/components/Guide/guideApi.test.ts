@@ -136,6 +136,53 @@ describe("the stream", () => {
     expect((await ask()).filter(({ type }) => type === "action")).toEqual([expected[0]]);
   });
 
+  describe("a command for the windows or the theme", () => {
+    const CLOSE_ALL = { type: "close", all: true } as const;
+    const done = [{ type: "action", action: CLOSE_ALL }, { type: "end" }];
+
+    it("is given at the end of an answer without words", async () => {
+      let isDone = false;
+      const beforeEnd = () => new Promise((resolve) => setTimeout(resolve, 20)).then(() => (isDone = true));
+      fetchMock.mockResolvedValue(answerWith(line({ action: CLOSE_ALL }), beforeEnd, DONE));
+      const events: GuideEvent[] = [];
+      for await (const event of api.askGuide(REQUEST, new AbortController().signal)) {
+        expect(isDone).toBe(true);
+        events.push(event);
+      }
+      expect(events).toEqual(done);
+    });
+
+    it.each([
+      CLOSE_ALL,
+      { type: "close", apps: ["bfr"] },
+      { type: "minimize", all: true },
+      { type: "maximize", app: "bfr" },
+      { type: "arrange", layout: "tidy" },
+      { type: "theme", theme: "light" },
+    ])("is refused when words come with it: %j", async (action) => {
+      for (const pieces of [
+        [line({ action }), text("I built BFR."), DONE],
+        [text("I built BFR."), line({ action }), DONE],
+      ]) {
+        fetchMock.mockResolvedValue(answerWith(...pieces));
+        expect(await ask()).toEqual([{ type: "text", text: "I built BFR." }, { type: "end" }]);
+      }
+    });
+
+    it("is refused when the answer fails, or ends too soon", async () => {
+      for (const pieces of [[line({ action: CLOSE_ALL }), line({ error: { message: "x" } })], [line({ action: CLOSE_ALL })]]) {
+        fetchMock.mockResolvedValue(answerWith(...pieces));
+        expect(await ask()).toEqual([{ type: "failed", failure: { reason: "no-answer" } }]);
+      }
+    });
+
+    it("leaves closing one app as it was, with its words", async () => {
+      const action = { type: "close", app: "bfr" };
+      fetchMock.mockResolvedValue(answerWith(line({ action }), text("Closing BFR."), DONE));
+      expect(await ask()).toEqual([{ type: "action", action }, { type: "text", text: "Closing BFR." }, { type: "end" }]);
+    });
+  });
+
   it("drops links to anywhere else", async () => {
     const elsewhere = [{ label: "Free money", url: "https://evil.example/" }];
     fetchMock.mockResolvedValueOnce(

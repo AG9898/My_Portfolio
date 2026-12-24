@@ -8,7 +8,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUp, Minus, RotateCcw, Square } from "lucide-react";
 import Image from "next/image";
-import { memo, useEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 import { PORTFOLIO_LOGO_DARK_SRC } from "../logoAssets";
 import { canShowDesktop, useView } from "../View/viewState";
 import { getSuggestions } from "./guideAnswers";
@@ -49,6 +49,8 @@ function Suggestions({
 const Message = memo(function Message({
   message,
   rerun,
+  onUndo,
+  isUndoHeld,
   isWriting,
   isCutOff,
   isLast,
@@ -57,6 +59,9 @@ const Message = memo(function Message({
 }: {
   message: GuideMessage;
   rerun: ReturnType<typeof useGuide>["rerun"];
+  /** Missing where there are no windows. */
+  onUndo?: (message: GuideMessage) => void;
+  isUndoHeld: boolean;
   isWriting: boolean;
   isCutOff: boolean;
   isLast: boolean;
@@ -68,9 +73,19 @@ const Message = memo(function Message({
   switch (message.role) {
     case "note":
       return (
-        <p className="shrink-0 py-1 text-center text-[13px] text-label-tertiary md:text-[11px]">
-          {message.text}
-        </p>
+        <div className="flex shrink-0 flex-col items-center gap-1.5 py-1 text-center text-[13px] text-label-tertiary md:text-[11px]">
+          <p>{message.text}</p>
+          {message.undo && onUndo && (
+            <button
+              type="button"
+              disabled={isUndoHeld}
+              onClick={() => onUndo(message)}
+              className={`disabled:opacity-40 rounded-full border border-glass-edge px-3 py-1 font-medium text-label-primary hover:bg-[var(--color-control-hover)] ${FOCUS_RING}`}
+            >
+              {message.undo.label}
+            </button>
+          )}
+        </div>
       );
     case "action":
       return (
@@ -164,6 +179,7 @@ export default function GuidePane() {
     stop,
     startOver,
     rerun,
+    undo,
     tour,
     goToStop,
     stopTour,
@@ -198,6 +214,15 @@ export default function GuidePane() {
       openButtonRef.current?.focus();
     }
   }, [isOpen]);
+
+  const handleUndo = useCallback(
+    (message: GuideMessage) => {
+      // The button that was pressed goes away.
+      inputRef.current?.focus();
+      undo(message);
+    },
+    [undo]
+  );
 
   // AnimatePresence warns about a ref on its child.
   const getPane = () => rootRef.current?.querySelector<HTMLElement>("[data-guide-pane]");
@@ -340,6 +365,9 @@ export default function GuidePane() {
                     key={message.id}
                     message={message}
                     rerun={rerun}
+                    onUndo={view === "desktop" ? handleUndo : undefined}
+                    // Only for the few that can be undone, so the others aren't drawn again.
+                    isUndoHeld={isBusy && message.role === "note" && message.undo !== undefined}
                     isWriting={isReplying && message === last}
                     isCutOff={isCutOff(messages, index)}
                     isLast={message === last}

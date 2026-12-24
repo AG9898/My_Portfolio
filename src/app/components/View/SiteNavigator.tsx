@@ -25,6 +25,7 @@ import { PAGE_PLACES, getPageUrl, parsePlaceAttribute } from "../Page/pagePlaces
 import { getReadingPlace, scrollToPlace } from "../Page/pageScroll";
 import { useWindowManager } from "../WindowManager/WindowManagerProvider";
 import { getOpeningGeometry } from "../WindowManager/windowGeometry";
+import { forgetScroll } from "../WindowManager/windowScroll";
 import type { WindowGeometry } from "../WindowManager/windowReducer";
 import { PAGE_PATH } from "./viewScript";
 import {
@@ -102,13 +103,15 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
       });
 
       // Leave a window the visitor arranged where it is, unless the guide's pane
-      // covers it.
+      // covers it. A maximized one stops at the pane.
       const isCovered =
-        existing && pane && (existing.maximized || overlaps(existing.geometry, pane));
+        existing && pane && !existing.maximized && overlaps(existing.geometry, pane);
       if (existing && (forced || isCovered)) {
         dispatch({ type: "resize", payload: { id: app, ...geometry } });
       }
       if (section) {
+        // It shows from its start, also in a window that was scrolled and minimized.
+        forgetScroll(app);
         const request = { section, nonce: ++nonce.current };
         setRequests((current) => ({ ...current, [app]: request }));
       }

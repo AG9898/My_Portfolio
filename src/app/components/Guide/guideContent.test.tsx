@@ -143,6 +143,13 @@ describe("guide-content.json", () => {
     expect(missing).toEqual([]);
   });
 
+  it("lists the live Glass Atlas and the live Waypoint as places to open", () => {
+    const getSection = (app: string, id: string) =>
+      content.apps.find((a) => a.id === app)?.sections.find((section) => section.id === id);
+    expect(getSection("glass-atlas", "overview")?.label).toMatch(/live site/i);
+    expect(getSection("waypoint", "overview")?.spots).toContain("phone");
+  });
+
   it("introduces each app in words from Home", () => {
     const home = readText(render("home", null));
     expect(content.apps.flatMap((app) => findMissing(app.summary, home))).toEqual([]);

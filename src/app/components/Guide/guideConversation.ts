@@ -4,9 +4,10 @@
 // answers and the action lines, in session storage. That storage can be blocked:
 // everything then works until the page is left.
 
-import { parseGuideAction, type RunnableAction } from "./guideActions";
+import { isCommand, parseGuideAction, type PlaceAction } from "./guideActions";
 import { parseFailure, type GuideFailure } from "./guideFailures";
 import { parseGuideLinks, type GuideLinkButton } from "./guideLinks";
+import type { GuideUndo } from "./useGuideCommands";
 
 type MessageContent =
   | { role: "visitor"; text: string }
@@ -15,8 +16,9 @@ type MessageContent =
    * characters of its words, which is what they had seen.
    */
   | { role: "guide"; text: string; links?: GuideLinkButton[]; stoppedAt?: number }
-  | { role: "action"; text: string; action: RunnableAction }
-  | { role: "note"; text: string }
+  | { role: "action"; text: string; action: PlaceAction }
+  /** `undo` is only good while the windows are remembered, so a reload drops it. */
+  | { role: "note"; text: string; undo?: GuideUndo }
   | { role: "failure"; failure: GuideFailure };
 
 export type GuideMessage = MessageContent & { id: number; at: number };
@@ -136,7 +138,9 @@ function parseMessage(value: unknown): SavedMessage | null {
     }
     case "action": {
       const action = parseGuideAction(rest.action);
-      return action && action.type !== "tour" ? { role, text, action, at } : null;
+      if (!action || action.type === "tour") return null;
+      // Nobody closes a window by pressing an old line about it.
+      return isCommand(action) ? { role: "note", text, at } : { role, text, action, at };
     }
     default:
       return null;

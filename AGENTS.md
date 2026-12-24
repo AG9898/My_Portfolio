@@ -356,7 +356,7 @@ must follow the same breakpoint lifecycle.
 
 The following patterns emerged during the complete V1 implementation and are now canonical:
 
-- **`flushSync` before AnimatePresence dispatch**: When removing a component from the DOM via reducer dispatch (close/minimize), set the `exitModes` state with `flushSync` before dispatching the reducer action. Without `flushSync`, React batches both updates and the exit variant may not be set when `AnimatePresence` reads it.
+- **Close and minimize through the provider's `dispatch`**: `AnimatePresence` doesn't draw a leaving window with new props, so `WindowManagerProvider` sets `exitModes` with `flushSync` before the reducer runs. A second way to change windows would lose the movement into the Dock.
 - **`useReducedMotion` for framer-motion components**: Use `useReducedMotion()` from `framer-motion` (not CSS media query in JS) to check `prefers-reduced-motion` inside components that use motion variants. Pass it as a custom prop to variants.
 - **`visibleIdsRef` pattern for AnimatePresence cleanup**: Use a `useRef` tracking current visible IDs, updated each render, so `onExitComplete` callbacks always read the current set instead of a stale closure.
 - **syncRoute guard against feedback loops**: The `syncRoute` reducer action returns unchanged state if `focusedId` already matches the target app. This prevents the `useEffect`s in `WindowManagerProvider` from creating a push→sync→push cycle when the URL and window focus agree.
@@ -414,3 +414,9 @@ offline. Online it still uses the router, because project routes have titles of 
 Windows grow out of their icon with a `transform`, so `getBoundingClientRect()` inside one is scaled
 down for the first half second, while `scrollTop` and `offsetHeight` aren't. A page that scrolls to a
 section as it opens has to divide by that scale, as `getOffset` in the CV page does.
+
+### 2026-12-24 — "/" Is Both Home and the Empty Desktop
+
+Closing the last window goes to `/`, where Home would normally open. `WindowManagerProvider` marks that
+history entry with `emptyDesktop` in `history.state`. Next keeps such a field over a reload and Back only
+if it is written with `replaceState` after the router has arrived, and drops it on every new navigation.

@@ -111,6 +111,23 @@ describe("the saved conversation", () => {
     }
   });
 
+  it("keeps what was done to the windows as words, and nothing to press", () => {
+    const window = { id: "bfr", route: "/bfr", minimized: false, maximized: false, snapped: "none" } as const;
+    const geometry = { x: 0, y: 0, width: 900, height: 600 };
+    const undo = {
+      label: "Reopen them",
+      verb: "Reopened",
+      windows: [{ window: { ...window, geometry, restoreGeometry: geometry }, section: null, scroll: [] }],
+    };
+    saveConversation([{ id: 1, at: NOW, role: "note", text: "Closed 4 windows", undo }], false);
+    expect(readConversation(NOW)).toEqual([{ at: NOW, role: "note", text: "Closed 4 windows" }]);
+
+    // As older code saved it.
+    const old = { role: "action", text: "Closed BFR", action: { type: "close", app: "bfr" }, at: NOW };
+    items.set(KEY, JSON.stringify({ messages: [old] }));
+    expect(readConversation(NOW)).toEqual([{ at: NOW, role: "note", text: "Closed BFR" }]);
+  });
+
   it("does without storage", () => {
     vi.stubGlobal("window", {
       get sessionStorage() {
@@ -143,15 +160,14 @@ describe("written answers", () => {
 });
 
 describe("settleAction", () => {
-  const desktop: GuideSurroundings = { view: "desktop", hasDesktop: true, openApps: ["bfr"] };
-  const page: GuideSurroundings = { view: "page", hasDesktop: true, openApps: ["bfr"] };
+  const desktop: GuideSurroundings = { view: "desktop", hasDesktop: true };
+  const page: GuideSurroundings = { view: "page", hasDesktop: true };
   const phone: GuideSurroundings = { ...page, hasDesktop: false };
   const place = { app: "cv", section: "skills" } as const;
 
   it("leaves what can be done as it is", () => {
     for (const action of [
       { type: "open", ...place },
-      { type: "close", app: "bfr" },
       { type: "view", view: "page" },
       { type: "compare", left: { app: "bfr" }, right: { app: "cloo" } },
     ] as const) {
@@ -159,17 +175,6 @@ describe("settleAction", () => {
     }
     expect(settleAction({ type: "view", view: "desktop" }, page)).toEqual({
       action: { type: "view", view: "desktop" },
-    });
-  });
-
-  it("says why nothing closes", () => {
-    expect(settleAction({ type: "close", app: "bfr" }, page)).toEqual({
-      action: null,
-      note: "There are no windows to close on the page",
-    });
-    expect(settleAction({ type: "close", app: "cloo" }, desktop)).toEqual({
-      action: null,
-      note: "Cloo isn't open",
     });
   });
 

@@ -291,13 +291,28 @@ select {
   right: 16px;
   bottom: 16px;
   width: 340px;
-  height: min(520px, calc(100vh - 72px));
 }
 
-/* The centred dock would run into the pane, so sit above it. */
+/* 16px, or 96px where the centred Dock would run into the pane. The Dock grows
+   with each window minimized into it. */
+html[data-view="desktop"] .guide-pane {
+  --pane-bottom: clamp(16px, calc((var(--dock-width, 0px) / 2 + 360px - 50vw) * 999), 96px);
+  bottom: var(--pane-bottom);
+  height: min(520px, calc(100vh - 56px - var(--pane-bottom)));
+  transition: bottom 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-view="desktop"] .guide-pane { transition: none; }
+}
+
+/* A maximized window stops at the pane. */
+html[data-view="desktop"]:has(.guide-pane) {
+  --maximized-right: 372px;
+}
+
 @media (max-width: 1120px) {
   html[data-view="desktop"] .guide-pane {
-    bottom: 96px;
     height: min(480px, calc(100vh - 152px));
   }
 }
@@ -306,6 +321,11 @@ select {
 @media (max-width: 1019px) {
   html[data-view="desktop"] .guide-pane {
     height: min(320px, 42vh);
+  }
+
+  html[data-view="desktop"]:has(.guide-pane) {
+    --maximized-right: 0px;
+    --maximized-bottom: calc(112px + min(320px, 42vh));
   }
 }
 

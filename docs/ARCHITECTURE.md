@@ -86,7 +86,9 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 - Magnification uses a cosine-falloff algorithm: 100px radius, 56px base, 86px max, -8px lift at peak. Implemented with `framer-motion` `useTransform`/`useSpring` reading a `useMotionValue` tracking `clientX`.
 - Spring config: `{ stiffness: 600, damping: 35, duration: 0.22 }`.
 - Tooltip labels appear above icons when pointer is within 30px; uses `useSpring` on `tooltipOpacity`.
-- A 4×4px dot appears below each icon when the app window is open and non-minimized.
+- A 4×4px dot appears below each icon while the app has a window open, also a minimized one.
+- **Minimized windows.** One whose app has no Dock icon waits at the end past a line, as a small window with the app's icon, or as the phone's thumbnail. They stand in the order they were minimized, and a click brings one back. A window of an app with a Dock icon comes back through that icon.
+- `--dock-width` on the root element gives the Dock's width at rest. The guide's pane uses it to move above a Dock that would run into it.
 - Requires `"use client"` directive.
 
 #### Desktop Shortcuts (`src/app/components/Desktop/DesktopShortcuts.tsx`)
@@ -131,10 +133,11 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 - Pure TypeScript module — no React hooks or side effects. Wired into `useReducer` by the WindowManagerProvider.
 - **`WindowState`**: `openWindows: WindowEntry[]`, `focusedId: WindowId | null`, `zIndexMap: Partial<Record<WindowId, number>>`.
 - **`WindowEntry`**: `id`, `route`, `geometry` (`x, y, width, height`), `restoreGeometry`, `minimized`, `maximized`, `snapped: "none" | "left" | "right"`.
-- **`WindowAction`** union covers all 11 action types: `open`, `focus`, `close`, `minimize`, `restore`, `maximize`, `snapLeft`, `snapRight`, `drag`, `resize`, `syncRoute`.
+- **`WindowAction`** union: `open`, `focus`, `close`, `minimize`, `putBack`, `restore`, `maximize`, `snapLeft`, `snapRight`, `drag`, `resize`, `syncRoute`.
 - `open` action: if the app is already in `openWindows`, it focuses and unminimizes that entry without duplicating. Otherwise appends a new `WindowEntry` using `defaultSize`/`defaultPosition` from the caller.
 - `syncRoute` action: maps the current pathname to the `APPS` registry, then opens/focuses/restores the matching app window at the size and position the provider passes, or its default metadata. Existing windows are updated in place, so hydration and route changes do not create duplicates. Returns state unchanged if the focused window is already at that address, which a companion shares with its app, preventing spurious z-index increments on URL-push feedback cycles.
-- `close` action: removes the entry and selects the next highest z-index **visible (non-minimized)** open window as `focusedId`, or null if none remain. Minimized windows are excluded from this selection to avoid `focusedId` pointing at a non-rendered window.
+- `close` and `minimize` actions: take `ids`, so several windows go in one change and the address changes once. Focus stays where it is if that window remains. Otherwise the reducer selects the next highest z-index **visible (non-minimized)** open window as `focusedId`, or null if none remain. Minimized windows are excluded from this selection to avoid `focusedId` pointing at a non-rendered window.
+- `putBack` action: takes window entries from back to front and brings back the closed and minimized ones as they were. One that is on screen again keeps its place and only comes forward. Order is kept.
 - `maximize` action: saves current geometry to `restoreGeometry` and sets `geometry` to a zero-size sentinel — the WindowRenderer fills the desktop area using viewport dimensions. Toggling maximize again calls `restore`.
 - `snapLeft`/`snapRight` actions: accept `desktopWidth`/`desktopHeight` from the caller and compute exact half-screen geometry.
 - `drag`/`resize` actions: update geometry and `restoreGeometry` together; clear snapped and maximized flags.
@@ -143,9 +146,11 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 #### WindowManagerProvider (`src/app/components/WindowManager/WindowManagerProvider.tsx`)
 
 - `"use client"` component that wraps the app tree via `WindowManagerContext`.
-- Owns the single `useReducer(windowReducer, initialWindowState)` call; provides `{ state, dispatch }` via context.
+- Owns the single `useReducer(windowReducer, initialWindowState)` call; provides `{ state, dispatch, exitModes }` via context.
+- `dispatch` is the only way to change windows. For `close` and `minimize` it first sets `exitModes` with `flushSync`, because `AnimatePresence` doesn't draw a leaving window with new props. So the buttons, the menus and the guide all move a window alike. It also keeps how far a minimized window was scrolled (`windowScroll.ts`), and `WindowRenderer` puts that back.
 - Observes the current pathname and dispatches `syncRoute` so direct browser entry opens the corresponding app window.
-- Observes `focusedId` and the focused window route, then calls `router.push(route)` when the focused window changes and the browser URL is stale. If no window is focused, the current URL is left unchanged.
+- Observes `focusedId` and the focused window route, then calls `router.push(route)` when the focused window changes and the browser URL is stale. If every window is minimized, the current URL is left unchanged.
+- When the last window closes, the address becomes `/`. That is also Home's address, so the entry in the browser's history is marked with `emptyDesktop`, and a reload there opens nothing. Opening Home removes the mark.
 - `useWindowManager()` hook returns context value; throws if called outside the provider.
 - Mounted in `layout.tsx` wrapping the desktop root so all shell components (Dock, DesktopShortcuts, MenuBar) and window components share one state instance.
 - Focus-driven URL sync uses `router.push(route, { scroll: false })` so opening, focusing, closing, and restoring windows does not trigger browser or App Router scroll restoration jumps inside the fixed desktop shell. Offline it uses `history.pushState` instead, because a route that can't be fetched makes the router leave the site.
@@ -160,12 +165,11 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 - The layout wrapper around `WindowRenderer` must remain `position:absolute; inset:0` because `react-rnd` uses `bounds="parent"` for draggable window limits.
 - Clicking any part of a window dispatches a `focus` action via `onMouseDown`.
 - z-index: each window's `zIndexMap[id]` value is added to `WINDOW_Z_BASE = 20`. That counter only ever grows, so the `windows` layer carries its own `z-20` stacking context. Without it, windows rise above the dock (z-40) and menu bar (z-50) after a few dozen clicks.
-- Maximized windows bypass `react-rnd` and render as a `position: fixed` div filling the desktop area (top: 28px, bottom: 80px).
+- Maximized windows bypass `react-rnd` and render as a `position: fixed` div filling the desktop area (top: 28px, bottom: 80px). While the guide's pane is open they stop at it, through `--maximized-right` and `--maximized-bottom` in `globals.css`.
 - Each window is wrapped in a `framer-motion` `motion.div` inside `AnimatePresence`; open/restore use a macOS-style source animation from the matching dock icon or desktop shortcut, close uses a quick 150ms ease-out exit, and minimize uses a classic `genie`-style non-uniform scale/travel animation into the matching icon. `prefers-reduced-motion` collapses all exit/enter to a plain opacity transition.
-- Dock buttons and desktop shortcuts expose `data-window-animation-target` attributes so `WindowRenderer` can resolve the correct icon rectangle at animation time. Dock targets are preferred when present; desktop shortcut targets are used for apps excluded from the dock.
+- Dock buttons and desktop shortcuts expose `data-window-animation-target` attributes so `WindowRenderer` can resolve the correct icon rectangle at animation time. Dock targets are preferred when present. For apps excluded from the Dock, a window opens from its desktop shortcut and minimizes to the end of the Dock, where its thumbnail appears.
 - Window drag handle is scoped to the `.window-drag-handle` title bar class, not the reusable `.glass-chrome` material class. Toolbar chrome can use `.glass-chrome` without becoming a drag surface.
-- `exitModes` state tracks whether the last action for each window was `"close"` or `"minimize"` so `AnimatePresence` can choose the correct exit variant. `flushSync` is used when setting exitModes before dispatching the reducer action to avoid exit-before-set races.
-- `visibleIdsRef` is kept current each render cycle; `onExitComplete` cleans up `exitModes` entries only for windows no longer visible, avoiding stale closure values.
+- `exitModes` from the provider says whether the windows that left last were closed or minimized, which picks the exit movement.
 
 ### App Windows
 
@@ -221,7 +225,7 @@ Waypoint is a private app. The portfolio frames a separate demo of it with a mad
 - **Keyboard.** Starting it from the phone moves focus into the frame once it is ready. "Skip past the app" comes before it, and the buttons after.
 - **On a phone,** "Try it" opens the demo in a new tab at full size, without `?frame=1`.
 - **Two windows.** `/waypoint` opens a normal 900 by 600 window to read. Its button opens the phone as a companion window, which starts the app by itself. `useOpenCompanion` puts the phone to the right of the reading, or the left, or moves the reading over to make room. Where both can't fit (below about 1280px) it opens in front, at the right. A second press brings the same phone forward.
-- **Closing and minimizing.** Each window does this on its own. Closing the phone stops the app. A minimized phone stays mounted and `inert`, so the app carries on, and it waits at the end of the Dock past a line, as a minimized window does on a Mac. While open it has no Dock mark. Focus goes into the phone when it opens and back to its button when it closes.
+- **Closing and minimizing.** Each window does this on its own. Closing the phone stops the app. A minimized phone stays mounted and `inert`, so the app carries on, and it waits at the end of the Dock past a line, as other minimized windows do. While open it has no Dock mark. Focus goes into the phone when it opens and back to its button when it closes.
 - **The assistant** opens both windows when the answer points at the `phone` spot, and closes both when asked to close Waypoint.
 - **Changing view** with the phone open goes to the Waypoint sheet. Coming back finds both windows in place, with the app started again.
 
@@ -295,8 +299,9 @@ An assistant that answers for Aden and operates the desktop. It is shown only wh
 | `guideHandoff.ts` | Takes a code from Glass Atlas out of the address, and hands it over once |
 | `guideFailures.ts` | Every way an answer can fail, and its words |
 | `guideActions.ts`, `guideRegistry.ts` | Action types and validation; apps, sections and spots |
+| `guideCommands.ts`, `useGuideCommands.ts` | What a command for the windows or the theme comes to, with its line; running it and bringing windows back |
 | `guideAnswers.ts`, `guideLinks.ts` | Suggested questions and tours with their answers; the addresses that may be offered |
-| `guidePlacement.ts`, `spotlight.ts` | Free area beside the pane; scrolling and highlighting |
+| `guidePlacement.ts`, `spotlight.ts` | Free area beside the pane, and tidying; scrolling and highlighting |
 | `guideContent.ts`, `guideContentCheck.ts` | The published file, and what may not be in it |
 
 ```text
@@ -309,7 +314,8 @@ Glass Atlas chat API ──► reply text (streamed) + actions
 parseGuideAction() ── unknown app or section? dropped, text still shown
         │
         ▼
-runAction() ──► windowReducer (open / resize / close) ──► section request ──► spotlight
+runAction() ──► windowReducer (open / resize) ──► section request ──► spotlight
+   or, for a command, planCommand() ──► windowReducer or theme ──► a line that says what happened
 ```
 
 **Actions.** The complete set:
@@ -319,15 +325,25 @@ runAction() ──► windowReducer (open / resize / close) ──► section re
 | `open` | `app`, `section?`, `spot?` | Opens or focuses the window, switches to the section, scrolls to the spot, and highlights it briefly | Yes, at most one per reply |
 | `compare` | `left`, `right`, each `{ app, section? }` | Opens two windows side by side in the space beside the pane | Yes, at most one per reply |
 | `view` | `view` (`desktop` or `page`), `app?`, `section?` | Switches view, landing on the given place, or the matching one | Only when the visitor asked for it, or as the first step of an answer that needs the other view |
-| `close` | `app` | Closes that window | Only when the visitor asked for it |
+| `close` | `app`, or `apps[]`, or `all: true` | Closes those windows | Only when the visitor asked for it |
+| `minimize` | `apps[]` or `all: true` | Into the Dock | Only when the visitor asked for it |
+| `maximize` | `app` | As the green button, clear of the pane | Only when the visitor asked for it |
+| `arrange` | `layout: "tidy"` | Lays out the windows on screen | Only when the visitor asked for it |
+| `theme` | `theme` (`light` or `dark`) | The site's own switch, in both views | Only when the visitor asked for it |
 | `tour` | `steps[]` of `{ app, section?, spot?, say }` | Opens the first stop and shows Back, Next, and Stop | First stop only |
 | `link` | `label`, `url`, in the stream's own `links` event | Shows a button under the reply | Never |
 
 - **Registry.** One typed list of apps, sections, and spots is the source for the guide, the published content file, and validation on both sides. App ids come from `appMetadata.ts`; section ids are the ones the pages already use.
 - **What is asked.** A suggested question or tour, pressed or typed in the same words, is answered from `guideAnswers.ts` at once and without a request. Everything else goes to the API.
-- **Validation runs twice.** Glass Atlas checks actions before sending them, and the portfolio checks again before running them. Never pass an id from a reply into a selector, route, or URL without a registry lookup. `settleAction` then fits the action to where the visitor is: it won't switch a small screen to the desktop or close a window that isn't there, and leaves a line saying so.
+- **Validation runs twice.** Glass Atlas checks actions before sending them, and the portfolio checks again before running them. Never pass an id from a reply into a selector, route, or URL without a registry lookup. `settleAction` then fits the action to where the visitor is: it won't switch a small screen to the desktop, and leaves a line saying so.
+- **Commands** are `close`, `minimize`, `maximize`, `arrange` and `theme`. Glass Atlas can't see the windows, so the portfolio writes the line that says what happened, also when nothing was open.
+  - They are refused with any other field, or when one of `apps` is unknown.
+  - They come without words. `askGuide` holds one until the answer has ended and drops it if words came too, so no model's answer can close or move anything. `close` with one `app` is older and arrives with Glass Atlas's own "Closing BFR.", so there the portfolio can't tell. Glass Atlas sends it only when that was the whole request.
+  - The line is plain text and is saved as text, so nothing can run again after a reload. "Reopen them" follows when several windows were closed, and "Bring it back" after minimizing. Each works once, and restores size, place, order, section and scroll. It lasts until the page is left.
+  - Tidying leaves minimized windows in the Dock. Two go side by side, three and four in halves and quarters with the front one first. Five or more, or a small screen, and they overlap with every title bar showing.
+  - In the page view and on a phone only `theme` does something. The others say that the page has no windows.
 - **Section requests.** Pages own their active section. A page opts in with one hook that applies a requested section and otherwise leaves its state alone, so the window's own tabs keep working as before.
-- **Page view (Phase 6).** Every app and section has a matching place on the page. In that view `open` scrolls there, unfolds it if needed and rings it, `compare` goes to the first place and offers the second as a button, and `close` does nothing. The conversation sits above both views, so it survives a switch. `view` is refused with an explanation on screens too small for the desktop.
+- **Page view (Phase 6).** Every app and section has a matching place on the page. In that view `open` scrolls there, unfolds it if needed and rings it, `compare` goes to the first place and offers the second as a button. The conversation sits above both views, so it survives a switch. `view` is refused with an explanation on screens too small for the desktop.
 - **The CV scrolls.** Its sections are places in one document, so its page does the scrolling. `data-scrolls-to-sections` tells the spotlight not to put such a window back at the top.
 - **Placement.** Windows opened by the guide are placed in the free area beside the pane. A window the visitor has already arranged is only moved if the pane would cover it.
 - **Context.** Each message carries the view, whether a desktop is possible, and the focused app and section, so "what is this built with?" needs no project name. Glass Atlas knows only the questions it answered itself. A follow-up to a written answer is sent as it is, and the place that answer opened says what it is about.
@@ -444,7 +460,7 @@ What each section says is set in `SECTION_LINES` in `guideContent.ts`. A section
 3. Focused app becomes the highest z-index window.
 4. URL updates to the focused app route.
 5. Desktop shell remains mounted throughout the transition.
-6. Closing the focused window focuses the next highest z-index open window; if no window remains focused, the URL is left unchanged.
+6. Closing the focused window focuses the next highest z-index open window; if none is open any more, the URL becomes `/` and Home stays closed. If all are minimized, the URL is left unchanged.
 
 ---
 

@@ -135,7 +135,7 @@ Initial implementation can enforce one window per route/app. Opening an already-
 - Contains icons for each main section plus the promoted Cloo showcase: Home, Projects, About, Contact, CV, Cloo
 - Hover magnification effect (framer-motion scale on hover + neighbors)
 - Tooltip labels above icons on hover
-- Active app indicator dot below any app with an open, non-minimized window
+- Active app indicator dot below any app with an open window, also a minimized one
 - Minimized windows remain represented in the dock and restore on click
 
 ### Window

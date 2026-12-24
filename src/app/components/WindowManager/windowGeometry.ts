@@ -2,6 +2,8 @@ import type { AppMetadata, AppPosition, AppSize } from "../appMetadata";
 
 export const MENU_BAR_HEIGHT = 28;
 export const DOCK_HEIGHT = 80;
+/** One icon and the gap after it. */
+export const DOCK_ITEM_SPACE = 64;
 export const DESKTOP_EDGE_PADDING = 16;
 
 export function getCenteredWindowPosition(

@@ -54,8 +54,10 @@ export type WindowAction =
       };
     }
   | { type: "focus"; payload: { id: WindowId } }
-  | { type: "close"; payload: { id: WindowId } }
-  | { type: "minimize"; payload: { id: WindowId } }
+  | { type: "close"; payload: { ids: readonly WindowId[] } }
+  | { type: "minimize"; payload: { ids: readonly WindowId[] } }
+  /** Windows as they were before they were closed or minimized, from back to front. */
+  | { type: "putBack"; payload: { windows: readonly WindowEntry[] } }
   | { type: "restore"; payload: { id: WindowId } }
   | { type: "maximize"; payload: { id: WindowId } }
   | { type: "snapLeft"; payload: { id: WindowId; desktopWidth: number; desktopHeight: number; desktopTop: number } }
@@ -87,6 +89,24 @@ function highestZ(
     if (best === null) return id;
     return (zIndexMap[id] ?? 0) > (zIndexMap[best] ?? 0) ? id : best;
   }, null);
+}
+
+const getVisibleIds = (windows: readonly WindowEntry[]) =>
+  windows.filter((w) => !w.minimized).map((w) => w.id);
+
+/** The focused window if it is still on screen, or else the one in front. */
+function keepFocus(
+  focusedId: WindowId | null,
+  openWindows: readonly WindowEntry[],
+  zIndexMap: WindowState["zIndexMap"]
+): WindowId | null {
+  const visible = getVisibleIds(openWindows);
+  return focusedId && visible.includes(focusedId) ? focusedId : highestZ(visible, zIndexMap);
+}
+
+/** Open windows from back to front. */
+export function getStack({ openWindows, zIndexMap }: WindowState): WindowEntry[] {
+  return [...openWindows].sort((a, b) => (zIndexMap[a.id] ?? 0) - (zIndexMap[b.id] ?? 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -169,42 +189,51 @@ export function windowReducer(
 
     // ── close ────────────────────────────────────────────────────────────────
     case "close": {
-      const { id } = action.payload;
-      const remaining = state.openWindows.filter((w) => w.id !== id);
-      const newZMap = { ...state.zIndexMap };
-      delete newZMap[id];
-
-      let newFocused = state.focusedId;
-      if (state.focusedId === id) {
-        // Select next highest z-index visible (non-minimized) window, or null.
-        const visibleIds = remaining.filter((w) => !w.minimized).map((w) => w.id);
-        newFocused = highestZ(visibleIds, newZMap);
-      }
+      const { ids } = action.payload;
+      const openWindows = state.openWindows.filter((w) => !ids.includes(w.id));
+      const zIndexMap = { ...state.zIndexMap };
+      for (const id of ids) delete zIndexMap[id];
 
       return {
         ...state,
-        openWindows: remaining,
-        focusedId: newFocused,
-        zIndexMap: newZMap,
+        openWindows,
+        focusedId: keepFocus(state.focusedId, openWindows, zIndexMap),
+        zIndexMap,
       };
     }
 
     // ── minimize ─────────────────────────────────────────────────────────────
     case "minimize": {
-      const { id } = action.payload;
-      const updated = state.openWindows.map((w) =>
-        w.id === id ? { ...w, minimized: true } : w
+      const { ids } = action.payload;
+      const openWindows = state.openWindows.map((w) =>
+        ids.includes(w.id) ? { ...w, minimized: true } : w
       );
 
-      let newFocused = state.focusedId;
-      if (state.focusedId === id) {
-        const visibleIds = updated
-          .filter((w) => !w.minimized)
-          .map((w) => w.id);
-        newFocused = highestZ(visibleIds, state.zIndexMap);
-      }
+      return {
+        ...state,
+        openWindows,
+        focusedId: keepFocus(state.focusedId, openWindows, state.zIndexMap),
+      };
+    }
 
-      return { ...state, openWindows: updated, focusedId: newFocused };
+    // ── putBack ──────────────────────────────────────────────────────────────
+    case "putBack": {
+      const { windows } = action.payload;
+      const zIndexMap = { ...state.zIndexMap };
+      let openWindows = state.openWindows;
+      for (const window of windows) {
+        const existing = openWindows.find((w) => w.id === window.id);
+        if (!existing) openWindows = [...openWindows, window];
+        // One that is on screen again stays where the visitor has it now.
+        else if (existing.minimized) {
+          openWindows = openWindows.map((w) => (w === existing ? window : w));
+        }
+        zIndexMap[window.id] = nextZ(zIndexMap);
+      }
+      const visible = getVisibleIds(openWindows);
+      const front = windows.map((w) => w.id).filter((id) => visible.includes(id)).pop();
+
+      return { ...state, openWindows, focusedId: front ?? state.focusedId, zIndexMap };
     }
 
     // ── restore ──────────────────────────────────────────────────────────────

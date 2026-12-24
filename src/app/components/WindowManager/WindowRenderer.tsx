@@ -13,20 +13,20 @@
 //   - All geometry changes (drag, resize, maximize, snap, restore) go through
 //     reducer actions — no local state for window bounds.
 
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect } from "react";
 import {
   AnimatePresence,
   motion,
   useReducedMotion,
   type Variants,
 } from "framer-motion";
-import { flushSync } from "react-dom";
 import { Rnd } from "react-rnd";
 import { useWindowManager } from "./WindowManagerProvider";
-import { COMPANIONS, isCompanion, type WindowId } from "../appMetadata";
+import { APPS, COMPANIONS, isCompanion, type WindowId } from "../appMetadata";
 import { WindowChrome } from "../Window/WindowChrome";
 import { SnapState } from "./windowReducer";
-import { DOCK_HEIGHT, MENU_BAR_HEIGHT } from "./windowGeometry";
+import { DOCK_HEIGHT, DOCK_ITEM_SPACE, MENU_BAR_HEIGHT } from "./windowGeometry";
+import { restoreScroll } from "./windowScroll";
 import HomePage from "../../page";
 import ProjectsPage from "../../projects/page";
 import AboutPage from "../../about/page";
@@ -49,11 +49,13 @@ import ClooPage from "../../cloo/page";
  *  below dock (z-40) and menu bar (z-50). */
 const WINDOW_Z_BASE = 20;
 
-type WindowExitMode = "close" | "minimize";
+/** A maximized window stops at the guide's pane. globals.css sets these. */
+const MAXIMIZED_RIGHT = "var(--maximized-right, 0px)";
+const MAXIMIZED_BOTTOM = `var(--maximized-bottom, ${DOCK_HEIGHT}px)`;
 
 type WindowPresenceCustom = {
   id: WindowId;
-  exitModes: Partial<Record<WindowId, WindowExitMode>>;
+  isMinimizing: boolean;
   iconProjection: WindowIconProjection | null;
   reduceMotion: boolean;
 };
@@ -78,24 +80,27 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function queryAnimationTarget(id: WindowId) {
-  if (typeof document === "undefined") return null;
+const hasDockIcon = (id: WindowId) =>
+  APPS.some((app) => app.id === id && app.showInDock !== false);
 
-  return (
+/** Its icon in the Dock, the end of the Dock when it is on its way there, or its desktop icon. */
+function queryAnimationTarget(id: WindowId, isGoingToDock: boolean) {
+  if (typeof document === "undefined") return null;
+  const find = (target: string, priority: string) =>
     document.querySelector<HTMLElement>(
-      `[data-window-animation-target="${id}"][data-window-target-priority="dock"]`
-    ) ??
-    document.querySelector<HTMLElement>(
-      `[data-window-animation-target="${id}"][data-window-target-priority="desktop"]`
-    )
-  );
+      `[data-window-animation-target="${target}"][data-window-target-priority="${priority}"]`
+    );
+
+  return find(id, "dock") ?? (isGoingToDock ? find("end", "dock") : find(id, "desktop"));
 }
 
 function getIconProjection(
   id: WindowId,
-  windowRect: ViewportRect
+  windowRect: ViewportRect,
+  isGoingToDock: boolean,
+  dockOffset: number
 ): WindowIconProjection | null {
-  const target = queryAnimationTarget(id);
+  const target = queryAnimationTarget(id, isGoingToDock);
   const targetRect = target?.getBoundingClientRect();
 
   if (!targetRect || windowRect.width <= 0 || windowRect.height <= 0) {
@@ -104,7 +109,7 @@ function getIconProjection(
 
   const windowCenterX = windowRect.x + windowRect.width / 2;
   const windowCenterY = windowRect.y + windowRect.height / 2;
-  const targetCenterX = targetRect.left + targetRect.width / 2;
+  const targetCenterX = targetRect.left + targetRect.width / 2 + dockOffset;
   const targetCenterY = targetRect.top + targetRect.height / 2;
   const deltaX = targetCenterX - windowCenterX;
   const deltaY = targetCenterY - windowCenterY;
@@ -117,6 +122,19 @@ function getIconProjection(
     skewX: clamp(deltaX / 90, -10, 10),
     transformOrigin: deltaY >= 0 ? "50% 100%" : "50% 0%",
   };
+}
+
+/** Its size once drawn. Before that, the whole desktop is near enough. */
+function getMaximizedRect(id: WindowId): ViewportRect | null {
+  if (typeof document === "undefined") return null;
+  return (
+    document.querySelector(`[data-app-window="${id}"]`)?.getBoundingClientRect() ?? {
+      x: 0,
+      y: MENU_BAR_HEIGHT,
+      width: window.innerWidth,
+      height: window.innerHeight - MENU_BAR_HEIGHT - DOCK_HEIGHT,
+    }
+  );
 }
 
 function getMinimizedTarget(iconProjection: WindowIconProjection | null) {
@@ -182,12 +200,12 @@ const windowVariants: Variants = {
     reduceMotion
       ? { opacity: 0, transition: windowExitTransition }
       : getMinimizedTarget(iconProjection),
-  exit: ({ id, exitModes, iconProjection, reduceMotion }: WindowPresenceCustom) => {
+  exit: ({ isMinimizing, iconProjection, reduceMotion }: WindowPresenceCustom) => {
     if (reduceMotion) {
       return { opacity: 0, transition: windowExitTransition };
     }
 
-    if (exitModes[id] === "minimize") return getMinimizedTarget(iconProjection);
+    if (isMinimizing) return getMinimizedTarget(iconProjection);
 
     return {
       opacity: 0,
@@ -231,7 +249,10 @@ interface AppWindowProps {
   isFocused: boolean;
   isMaximized: boolean;
   isMinimized: boolean;
-  exitModes: Partial<Record<WindowId, WindowExitMode>>;
+  /** It is on its way into the Dock. */
+  isMinimizing: boolean;
+  /** From the end of the Dock to its place there, when several go at once. */
+  dockOffset: number;
   reduceMotion: boolean;
   contentKey: string;
   snapped: SnapState;
@@ -258,7 +279,8 @@ function AppWindow({
   isFocused,
   isMaximized,
   isMinimized,
-  exitModes,
+  isMinimizing,
+  dockOffset,
   reduceMotion,
   contentKey,
   snapped,
@@ -273,19 +295,18 @@ function AppWindow({
   onResizeStop,
   children,
 }: AppWindowProps) {
-  const windowRect: ViewportRect =
-    isMaximized && typeof window !== "undefined"
-      ? {
-          x: 0,
-          y: MENU_BAR_HEIGHT,
-          width: window.innerWidth,
-          height: window.innerHeight - MENU_BAR_HEIGHT - DOCK_HEIGHT,
-        }
-      : { x, y, width, height };
+  useEffect(() => restoreScroll(id), [id]);
+
+  const windowRect = (isMaximized && getMaximizedRect(id)) || { x, y, width, height };
   const motionCustom: WindowPresenceCustom = {
     id,
-    exitModes,
-    iconProjection: getIconProjection(id, windowRect),
+    isMinimizing,
+    iconProjection: getIconProjection(
+      id,
+      windowRect,
+      isMinimizing || isCompanion(id),
+      isMinimizing ? dockOffset : 0
+    ),
     reduceMotion,
   };
 
@@ -366,8 +387,8 @@ function AppWindow({
           position: "fixed",
           top: MENU_BAR_HEIGHT,
           left: 0,
-          right: 0,
-          bottom: DOCK_HEIGHT,
+          right: MAXIMIZED_RIGHT,
+          bottom: MAXIMIZED_BOTTOM,
           zIndex: WINDOW_Z_BASE + zIndex,
           pointerEvents: "all",
         }}
@@ -385,7 +406,10 @@ function AppWindow({
       position={isMaximized ? { x: 0, y: MENU_BAR_HEIGHT } : { x, y }}
       size={
         isMaximized
-          ? { width: "100%", height: `calc(100% - ${MENU_BAR_HEIGHT + DOCK_HEIGHT}px)` }
+          ? {
+              width: `calc(100% - ${MAXIMIZED_RIGHT})`,
+              height: `calc(100% - ${MENU_BAR_HEIGHT}px - ${MAXIMIZED_BOTTOM})`,
+            }
           : { width, height }
       }
       disableDragging={isMaximized}
@@ -458,16 +482,8 @@ const WINDOW_TITLES: Record<WindowId, string> = {
 };
 
 export function WindowRenderer() {
-  const { state, dispatch } = useWindowManager();
-  const [exitModes, setExitModes] = useState<
-    Partial<Record<WindowId, WindowExitMode>>
-  >({});
+  const { state, dispatch, exitModes } = useWindowManager();
   const reduceMotion = useReducedMotion() ?? false;
-  // Track visible window IDs via ref so onExitComplete always has the current set.
-  const visibleIdsRef = useRef<Set<WindowId>>(new Set());
-  visibleIdsRef.current = new Set(
-    state.openWindows.filter((w) => !w.minimized).map((w) => w.id)
-  );
 
   const handleFocus = useCallback(
     (id: WindowId) => {
@@ -478,20 +494,14 @@ export function WindowRenderer() {
 
   const handleClose = useCallback(
     (id: WindowId) => {
-      flushSync(() => {
-        setExitModes((current) => ({ ...current, [id]: "close" }));
-      });
-      dispatch({ type: "close", payload: { id } });
+      dispatch({ type: "close", payload: { ids: [id] } });
     },
     [dispatch]
   );
 
   const handleMinimize = useCallback(
     (id: WindowId) => {
-      flushSync(() => {
-        setExitModes((current) => ({ ...current, [id]: "minimize" }));
-      });
-      dispatch({ type: "minimize", payload: { id } });
+      dispatch({ type: "minimize", payload: { ids: [id] } });
     },
     [dispatch]
   );
@@ -505,11 +515,6 @@ export function WindowRenderer() {
 
   const handleRestore = useCallback(
     (id: WindowId) => {
-      setExitModes((current) => {
-        const next = { ...current };
-        delete next[id];
-        return next;
-      });
       dispatch({ type: "restore", payload: { id } });
     },
     [dispatch]
@@ -555,18 +560,13 @@ export function WindowRenderer() {
     [dispatch]
   );
 
+  // Those that will wait at the end of the Dock, side by side around its present end.
+  const arriving = state.openWindows
+    .filter((win) => !win.minimized && exitModes[win.id] === "minimize" && !hasDockIcon(win.id))
+    .map((win) => win.id);
+
   return (
-    <AnimatePresence
-      onExitComplete={() => {
-        // Use ref so we read the current visible IDs rather than stale closure.
-        const currentVisible = visibleIdsRef.current;
-        setExitModes((current) =>
-          Object.fromEntries(
-            Object.entries(current).filter(([id]) => currentVisible.has(id as WindowId))
-          ) as Partial<Record<WindowId, WindowExitMode>>
-        );
-      }}
-    >
+    <AnimatePresence>
       {state.openWindows.filter((win) => !win.minimized || isCompanion(win.id)).map((win) => {
         const zIndex = state.zIndexMap[win.id] ?? 0;
         const isFocused = state.focusedId === win.id;
@@ -586,7 +586,8 @@ export function WindowRenderer() {
             isFocused={isFocused}
             isMaximized={win.maximized}
             isMinimized={win.minimized}
-            exitModes={exitModes}
+            isMinimizing={exitModes[win.id] === "minimize"}
+            dockOffset={(arriving.indexOf(win.id) - (arriving.length - 1) / 2) * DOCK_ITEM_SPACE}
             reduceMotion={reduceMotion}
             contentKey={win.id}
             snapped={win.snapped}

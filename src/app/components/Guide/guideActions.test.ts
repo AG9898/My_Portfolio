@@ -43,13 +43,59 @@ describe("parseGuideAction", () => {
     expect(parseGuideAction({ type: "compare", left })).toBeNull();
   });
 
-  it("closes a known app", () => {
-    expect(parseGuideAction({ type: "close", app: "cloo", section: "status" })).toEqual({
+  it.each([
+    { type: "close", app: "cloo" },
+    { type: "close", apps: ["bfr", "cloo"] },
+    { type: "close", all: true },
+    { type: "minimize", apps: ["bfr"] },
+    { type: "minimize", all: true },
+    { type: "maximize", app: "bfr" },
+    { type: "arrange", layout: "tidy" },
+    { type: "theme", theme: "light" },
+    { type: "theme", theme: "dark" },
+  ])("takes the command %j as it is, and with no other field", (command) => {
+    expect(parseGuideAction(command)).toEqual(command);
+    expect(parseGuideAction({ ...command, section: "status" })).toBeNull();
+    expect(parseGuideAction({ ...command, selector: "body" })).toBeNull();
+  });
+
+  it.each([
+    { type: "close" },
+    { type: "close", app: "techy" },
+    { type: "close", app: "cloo", all: true },
+    { type: "close", app: "cloo", apps: ["cloo"] },
+    { type: "close", apps: ["bfr"], all: true },
+    { type: "close", apps: ["bfr", "techy"] },
+    { type: "close", apps: ["bfr", ["cloo"]] },
+    { type: "close", apps: [] },
+    { type: "close", apps: "bfr" },
+    { type: "close", apps: { 0: "bfr" } },
+    { type: "close", all: false },
+    { type: "close", all: "true" },
+    // Only a whole app can be asked for, not a window of it.
+    { type: "close", apps: ["waypoint-phone"] },
+    { type: "minimize" },
+    { type: "minimize", app: "bfr" },
+    { type: "minimize", all: 1 },
+    { type: "maximize" },
+    { type: "maximize", apps: ["bfr"] },
+    { type: "maximize", all: true },
+    { type: "arrange" },
+    { type: "arrange", layout: "grid" },
+    { type: "arrange", layout: ["tidy"] },
+    { type: "theme" },
+    { type: "theme", theme: "system" },
+    { type: "theme", theme: ["dark"] },
+    { type: "minimise", all: true },
+  ])("refuses %j", (action) => {
+    expect(parseGuideAction(action)).toBeNull();
+  });
+
+  it("names an app once", () => {
+    expect(parseGuideAction({ type: "close", apps: ["bfr", "cloo", "bfr"] })).toEqual({
       type: "close",
-      app: "cloo",
+      apps: ["bfr", "cloo"],
     });
-    expect(parseGuideAction({ type: "close", app: "techy" })).toBeNull();
-    expect(parseGuideAction({ type: "close" })).toBeNull();
   });
 
   it("switches view, with or without a place", () => {
@@ -96,6 +142,8 @@ describe("parseGuideAction", () => {
     expect(parseGuideAction({ type: name })).toBeNull();
     expect(parseGuideAction({ type: "open", app: name })).toBeNull();
     expect(parseGuideAction({ type: "close", app: name })).toBeNull();
+    expect(parseGuideAction({ type: "close", apps: [name] })).toBeNull();
+    expect(parseGuideAction({ type: "theme", theme: name })).toBeNull();
     expect(parseGuideAction({ type: "view", view: name })).toBeNull();
     expect(parseGuideAction({ type: "open", app: "bfr", section: name, spot: name })).toEqual({
       type: "open",

@@ -40,7 +40,7 @@ export function useOpenCompanion() {
         },
       });
       // It stays where the visitor put it, unless the guide's pane covers it.
-      if (existing && pane && (existing.maximized || overlaps(existing.geometry, pane))) {
+      if (existing && pane && !existing.maximized && overlaps(existing.geometry, pane)) {
         dispatch({ type: "resize", payload: { id, ...geometry } });
       }
     },

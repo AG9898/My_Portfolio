@@ -6,6 +6,7 @@
 import { getView, type View } from "../View/viewState";
 import {
   describeAction,
+  isCommand,
   parseGuideAction,
   type GuideAction,
   type GuidePlace,
@@ -47,6 +48,15 @@ const SAVING_MS = 5_000;
 const SHORT_MS = 10_000;
 
 /**
+ * The commands that come without words, because the portfolio says itself what
+ * happened. They wait for the end of the answer: words would mean that a model
+ * wrote it, and no answer may close or move anything. `close` with one `app` is
+ * older and comes with "Closing BFR.", so it can't be told apart like this.
+ */
+const comesAlone = (action: GuideAction) =>
+  isCommand(action) && !(action.type === "close" && "app" in action);
+
+/**
  * Settles once the last answer is saved. The next request waits for it, so a
  * follow-up can't arrive before the answer it is about.
  */
@@ -76,6 +86,7 @@ export async function* askGuide(
 
   let hasText = false;
   let hasAction = false;
+  let command: GuideAction | null = null;
   let isOver = false;
   try {
     await previous;
@@ -100,8 +111,10 @@ export async function* askGuide(
           saveToken(event.token);
           break;
         case "action":
-          if (!hasAction) yield event;
+          if (hasAction) break;
           hasAction = true;
+          if (comesAlone(event.action)) command = event.action;
+          else yield event;
           break;
         case "text":
           hasText = true;
@@ -114,6 +127,7 @@ export async function* askGuide(
         case "error":
           isOver = true;
           allow(SAVING_MS);
+          if (event.type === "end" && command && !hasText) yield { type: "action", action: command };
           if (event.type === "end" && (hasText || hasAction)) yield { type: "end" };
           else yield { type: "failed", failure: { reason: hasText ? "cut-off" : "no-answer" } };
       }
@@ -183,7 +197,7 @@ function readHandedOver(value: unknown, now: number): SavedMessage[] {
   const action = parseGuideAction(message.action);
   const links = parseGuideLinks(message.links);
   return [
-    ...(action && action.type !== "tour"
+    ...(action && action.type !== "tour" && !isCommand(action)
       ? [{ role: "action" as const, text: describeAction(action, getView()), action, at }]
       : []),
     { role: "guide", text: content, at, ...(links.length > 0 && { links }) },

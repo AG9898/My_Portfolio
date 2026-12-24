@@ -17,16 +17,29 @@ export interface GuideStop extends GuidePlace {
   say: string;
 }
 
-export type GuideAction =
+/** Goes somewhere. Its line in the conversation is a button that goes there again. */
+export type PlaceAction =
   | ({ type: "open" } & GuidePlace)
   | { type: "compare"; left: GuidePlace; right: GuidePlace }
-  | { type: "close"; app: AppId }
   /** Without a place, the switch keeps the one the visitor is at. */
-  | { type: "view"; view: View; place?: GuidePlace }
-  | { type: "tour"; steps: GuideStop[] };
+  | { type: "view"; view: View; place?: GuidePlace };
 
-/** An action that does one thing. A tour is a series of `open`. */
-export type RunnableAction = Exclude<GuideAction, { type: "tour" }>;
+type SomeOrAll = { apps: AppId[] } | { all: true };
+
+/** Changes the windows or the theme. It runs once, and only leaves words. */
+export type GuideCommand =
+  | ({ type: "close" } & ({ app: AppId } | SomeOrAll))
+  | ({ type: "minimize" } & SomeOrAll)
+  | { type: "maximize"; app: AppId }
+  | { type: "arrange"; layout: "tidy" }
+  | { type: "theme"; theme: "light" | "dark" };
+
+export type GuideAction = PlaceAction | GuideCommand | { type: "tour"; steps: GuideStop[] };
+
+const COMMANDS = ["close", "minimize", "maximize", "arrange", "theme"];
+
+export const isCommand = (action: GuideAction): action is GuideCommand =>
+  COMMANDS.includes(action.type);
 
 const MAX_TOUR_STEPS = 8;
 const MAX_SAY_LENGTH = 600;
@@ -56,6 +69,21 @@ export function parsePlace(value: unknown): GuidePlace | null {
   return spot ? { app, section, spot } : { app, section };
 }
 
+/** Commands take no other fields: a wish that isn't understood must not close the wrong thing. */
+function hasOnly(value: Record<string, unknown>, ...fields: string[]): boolean {
+  return Object.keys(value).every((key) => key === "type" || fields.includes(key));
+}
+
+/** `{ apps }` or `{ all: true }`, and not both. One unknown app refuses them all. */
+function parseSomeOrAll(value: Record<string, unknown>): SomeOrAll | null {
+  if (value.all === true && hasOnly(value, "all")) return { all: true };
+  if (!Array.isArray(value.apps) || !hasOnly(value, "apps")) return null;
+  const apps = value.apps.map(parseAppId);
+  const known = apps.filter((app): app is AppId => app !== null);
+  if (known.length === 0 || known.length < apps.length) return null;
+  return { apps: Array.from(new Set(known)) };
+}
+
 export function parseGuideAction(value: unknown): GuideAction | null {
   if (!isRecord(value)) return null;
 
@@ -72,7 +100,26 @@ export function parseGuideAction(value: unknown): GuideAction | null {
     }
     case "close": {
       const app = parseAppId(value.app);
-      return app && { type: "close", app };
+      if (app && hasOnly(value, "app")) return { type: "close", app };
+      const target = parseSomeOrAll(value);
+      return target && { type: "close", ...target };
+    }
+    case "minimize": {
+      const target = parseSomeOrAll(value);
+      return target && { type: "minimize", ...target };
+    }
+    case "maximize": {
+      const app = parseAppId(value.app);
+      return app && hasOnly(value, "app") ? { type: "maximize", app } : null;
+    }
+    case "arrange":
+      return value.layout === "tidy" && hasOnly(value, "layout")
+        ? { type: "arrange", layout: "tidy" }
+        : null;
+    case "theme": {
+      const { theme } = value;
+      if ((theme !== "light" && theme !== "dark") || !hasOnly(value, "theme")) return null;
+      return { type: "theme", theme };
     }
     case "view": {
       if (value.view !== "desktop" && value.view !== "page") return null;
@@ -98,7 +145,6 @@ export interface GuideSurroundings {
   view: View;
   /** False on screens too small for windows. */
   hasDesktop: boolean;
-  openApps: readonly AppId[];
 }
 
 /**
@@ -106,19 +152,11 @@ export interface GuideSurroundings {
  * leaves a line saying why, and still goes to the place it named.
  */
 export function settleAction(
-  action: RunnableAction,
-  { view, hasDesktop, openApps }: GuideSurroundings
-): { action: RunnableAction | null; note?: string } {
-  if (action.type === "close") {
-    if (view === "page") {
-      return { action: null, note: "There are no windows to close on the page" };
-    }
-    if (!openApps.includes(action.app)) {
-      return { action: null, note: `${describePlace(action.app)} isn't open` };
-    }
-  }
+  action: PlaceAction,
+  { view, hasDesktop }: GuideSurroundings
+): { action: PlaceAction | null; note?: string } {
   if (action.type === "view") {
-    const open: RunnableAction | null = action.place ? { type: "open", ...action.place } : null;
+    const open: PlaceAction | null = action.place ? { type: "open", ...action.place } : null;
     if (action.view === view) {
       return open ? { action: open } : { action: null, note: `This is already the ${view}` };
     }
@@ -130,14 +168,12 @@ export function settleAction(
 }
 
 /** The line left in the conversation after an action runs. */
-export function describeAction(action: RunnableAction, view: View): string {
+export function describeAction(action: PlaceAction, view: View): string {
   switch (action.type) {
     case "open":
       return `${view === "page" ? "Went to" : "Opened"} ${describePlace(action.app, action.section)}`;
     case "compare":
       return `Opened ${describePlace(action.left.app)} beside ${describePlace(action.right.app)}`;
-    case "close":
-      return `Closed ${describePlace(action.app)}`;
     case "view":
       return `Switched to the ${action.view}${
         action.place ? `, at ${describePlace(action.place.app, action.place.section)}` : ""

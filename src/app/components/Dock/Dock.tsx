@@ -10,19 +10,23 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import AppIcon from "../AppIcon";
 import PhoneThumbnail from "@/app/waypoint/PhoneThumbnail";
 import {
   APPS,
   COMPANIONS,
-  COMPANION_IDS,
+  isCompanion,
   type AppId,
   type CompanionId,
   type WindowId,
 } from "../appMetadata";
+import { getApp } from "../Guide/guideRegistry";
 import { useWindowManager } from "../WindowManager/WindowManagerProvider";
-import { getCenteredWindowPositionForViewport } from "../WindowManager/windowGeometry";
+import {
+  DOCK_ITEM_SPACE,
+  getCenteredWindowPositionForViewport,
+} from "../WindowManager/windowGeometry";
 
 const DOCK_BASE_SIZE = 56;
 const DOCK_MAX_SIZE = 86;
@@ -41,10 +45,31 @@ function getFalloff(mouseX: number, centerX: number) {
   return Math.cos((1 - f) * Math.PI / 2);
 }
 
+const DOCK_APPS = APPS.filter((app) => app.showInDock !== false);
+/** Its padding and border, and the line before the minimized windows with its gap. */
+const DOCK_EDGES = 26;
+const DOCK_LINE_SPACE = 9;
+
 /** What stands in the Dock for a companion window while it is minimized. */
 const THUMBNAILS: Record<CompanionId, ReactNode> = {
   "waypoint-phone": <PhoneThumbnail />,
 };
+
+/** A minimized window of an app that has no icon of its own in the Dock. */
+function WindowThumbnail({ app }: { app: AppId }) {
+  return (
+    <span className="flex aspect-[4/3] w-[80%] flex-col overflow-hidden rounded-[10%/13%] border border-glass-edge bg-paper">
+      <span className="flex h-[18%] shrink-0 items-center gap-[4%] border-b border-rule bg-paper-raised px-[6%]">
+        {["bg-traffic-red", "bg-traffic-yellow", "bg-traffic-green"].map((color) => (
+          <span key={color} className={`aspect-square h-[42%] rounded-full ${color}`} />
+        ))}
+      </span>
+      <span className="flex min-h-0 flex-1 items-center justify-center">
+        <AppIcon app={app} size={40} className="h-[76%] w-auto" />
+      </span>
+    </span>
+  );
+}
 
 interface DockItemProps {
   id: WindowId;
@@ -89,7 +114,7 @@ function DockItem({ id, label, icon, mouseX, isOpen, onClick }: DockItemProps) {
   return (
     <div
       ref={itemRef}
-      className="relative flex flex-col items-center"
+      className="relative flex min-w-0 flex-col items-center"
       style={{ width: DOCK_BASE_SIZE }}
     >
       <motion.span
@@ -133,6 +158,28 @@ export default function Dock() {
   const { state, dispatch } = useWindowManager();
   const mouseX = useMotionValue(Number.POSITIVE_INFINITY);
 
+  // A minimized window waits at the end, past a line, as on a Mac. One whose app
+  // has an icon here already comes back through that.
+  const waiting = state.openWindows
+    .filter((w) => w.minimized && !DOCK_APPS.some((app) => app.id === w.id))
+    .map((w) => w.id);
+  // The one that was minimized last is the last.
+  const order = useRef<WindowId[]>([]);
+  order.current = [
+    ...order.current.filter((id) => waiting.includes(id)),
+    ...waiting.filter((id) => !order.current.includes(id)),
+  ];
+
+  // The guide's pane moves above a Dock that would run into it (globals.css).
+  const width =
+    DOCK_EDGES +
+    (DOCK_APPS.length + waiting.length) * DOCK_ITEM_SPACE -
+    (DOCK_ITEM_SPACE - DOCK_BASE_SIZE) +
+    (waiting.length > 0 ? DOCK_LINE_SPACE : 0);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--dock-width", `${width}px`);
+  }, [width]);
+
   function handleAppClick(appId: AppId) {
     const app = APPS.find((a) => a.id === appId);
     if (!app) return;
@@ -153,7 +200,7 @@ export default function Dock() {
       aria-label="Dock"
     >
       <nav
-        className="glass-dock pointer-events-auto flex items-end gap-2 px-3 pt-2 pb-2 rounded-[22px]"
+        className="glass-dock pointer-events-auto flex min-w-0 items-end gap-2 px-3 pt-2 pb-2 rounded-[22px]"
         style={{
           border: "1px solid rgba(255,255,255,0.22)",
           boxShadow:
@@ -163,10 +210,8 @@ export default function Dock() {
         onMouseMove={(event) => mouseX.set(event.clientX)}
         onMouseLeave={() => mouseX.set(Number.POSITIVE_INFINITY)}
       >
-        {APPS.filter((app) => app.showInDock !== false).map((app) => {
-          const isOpen = state.openWindows.some(
-            (window) => window.id === app.id && !window.minimized
-          );
+        {DOCK_APPS.map((app) => {
+          const isOpen = state.openWindows.some((window) => window.id === app.id);
 
           return (
             <DockItem
@@ -181,32 +226,31 @@ export default function Dock() {
             />
           );
         })}
-        {/* A minimized second window waits at the end, past a line, as on a Mac. */}
-        {COMPANION_IDS.map((id) => {
-          const isMinimized = state.openWindows.some((w) => w.id === id && w.minimized);
-          return (
-            <div
-              key={id}
-              data-window-animation-target={isMinimized ? undefined : id}
-              data-window-target-priority="dock"
-              className={isMinimized ? "flex items-end gap-2" : "-ml-2 h-14 w-0"}
-            >
-              {isMinimized && (
-                <>
-                  <span aria-hidden="true" className="mb-1.5 h-12 w-px bg-[rgba(255,255,255,0.35)]" />
-                  <DockItem
-                    id={id}
-                    label={COMPANIONS[id].title}
-                    icon={THUMBNAILS[id]}
-                    mouseX={mouseX}
-                    isOpen={false}
-                    onClick={() => dispatch({ type: "restore", payload: { id } })}
-                  />
-                </>
-              )}
-            </div>
-          );
-        })}
+        {waiting.length > 0 && (
+          <span aria-hidden="true" className="mb-1.5 h-12 w-px shrink-0 bg-[rgba(255,255,255,0.35)]" />
+        )}
+        {order.current.map((id) => (
+          <DockItem
+            key={id}
+            id={id}
+            label={isCompanion(id) ? COMPANIONS[id].title : getApp(id).label}
+            icon={isCompanion(id) ? THUMBNAILS[id] : <WindowThumbnail app={id} />}
+            mouseX={mouseX}
+            isOpen={false}
+            onClick={() =>
+              isCompanion(id)
+                ? dispatch({ type: "restore", payload: { id } })
+                : handleAppClick(id)
+            }
+          />
+        ))}
+        {/* Where a window goes that is about to join them. */}
+        <span
+          aria-hidden="true"
+          data-window-animation-target="end"
+          data-window-target-priority="dock"
+          className="-ml-2 h-14 w-0"
+        />
       </nav>
     </div>
   );

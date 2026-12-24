@@ -217,7 +217,7 @@ export default function MenuBar() {
       disabled: noFocus || focusedWindow?.minimized === true,
       onSelect: () => {
         if (state.focusedId) {
-          dispatch({ type: "minimize", payload: { id: state.focusedId } });
+          dispatch({ type: "minimize", payload: { ids: [state.focusedId] } });
         }
       },
     },
@@ -247,7 +247,7 @@ export default function MenuBar() {
       disabled: noFocus,
       onSelect: () => {
         if (state.focusedId) {
-          dispatch({ type: "close", payload: { id: state.focusedId } });
+          dispatch({ type: "close", payload: { ids: [state.focusedId] } });
         }
       },
     },
