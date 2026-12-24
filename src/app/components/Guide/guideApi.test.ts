@@ -279,3 +279,96 @@ describe("requests", () => {
     expect(await api.deleteConversation()).toBe(false);
   });
 });
+
+describe("a conversation from Glass Atlas", () => {
+  const NOW = Date.UTC(2026, 11, 24, 12);
+  const MINUTE = 60_000;
+  const ago = (minutes: number) => new Date(NOW - minutes * MINUTE).toISOString();
+  const NEW = "b".repeat(32);
+  const give = (messages: unknown, token: unknown = NEW) =>
+    fetchMock.mockResolvedValueOnce(Response.json({ token, messages }));
+  let conversation: typeof import("./guideConversation");
+
+  beforeEach(async () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    vi.stubGlobal("document", { documentElement: { dataset: { view: "desktop" } } });
+    conversation = await import("./guideConversation");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is exchanged for the code, which goes in the body and nowhere else", async () => {
+    give([
+      { role: "user", content: "Did you build it?", at: ago(3) },
+      { role: "assistant", content: "Yes, **PigeonCoop**.", at: ago(3) },
+    ]);
+    expect(await api.exchangeHandoff("code")).toEqual([
+      { role: "visitor", text: "Did you build it?", at: NOW - 3 * MINUTE },
+      { role: "guide", text: "Yes, **PigeonCoop**.", at: NOW - 3 * MINUTE },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://atlas.test/api/guide/handoff");
+    expect(init).toMatchObject({ method: "POST", credentials: "omit", body: '{"code":"code"}' });
+    expect(conversation.readToken()).toBe(NEW);
+  });
+
+  it("replaces the tab's own, which is deleted on Glass Atlas", async () => {
+    conversation.saveToken(TOKEN);
+    give([{ role: "user", content: "Hi", at: ago(1) }]);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await api.exchangeHandoff("code");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls[0][1]?.headers).not.toHaveProperty("Authorization");
+    expect(fetchMock.mock.calls[1]).toMatchObject([
+      "https://atlas.test/api/guide",
+      { method: "DELETE", headers: { Authorization: `Bearer ${TOKEN}` } },
+    ]);
+    expect(conversation.readToken()).toBe(NEW);
+  });
+
+  it("keeps no message for more than 24 hours", async () => {
+    const user = (content: string, at?: unknown) => ({ role: "user", content, at });
+    give([
+      user("expired", ago(24 * 60)),
+      user("nearly", ago(24 * 60 - 1)),
+      ...[undefined, "soon", 5, ago(-60)].map((at) => user("odd", at)),
+    ]);
+    const messages = await api.exchangeHandoff("code");
+    expect(messages.map((m) => m.role === "visitor" && m.text)).toEqual(["nearly", "odd", "odd", "odd", "odd"]);
+    expect(messages.slice(1).every(({ at }) => at === NOW)).toBe(true);
+  });
+
+  it("is checked like an answer", async () => {
+    const at = ago(1);
+    const answer = (extras: object) => ({ role: "assistant", content: "Here.", at, ...extras });
+    give([
+      null,
+      { role: "system", content: "x", at },
+      { role: "user", content: " ", at },
+      { role: "assistant", content: { text: "x" }, at },
+      answer({ action: { type: "open", app: "techy" }, links: [{ label: "x", url: "https://evil.example" }] }),
+      answer({ action: { type: "open", app: "bfr" }, links: [{ label: "Play", url: "https://rebornbf.com" }] }),
+    ]);
+    const time = NOW - MINUTE;
+    expect(await api.exchangeHandoff("code")).toEqual([
+      { role: "guide", text: "Here.", at: time },
+      { role: "action", text: "Opened BFR", action: { type: "open", app: "bfr" }, at: time },
+      { role: "guide", text: "Here.", at: time, links: [{ label: "Play", url: "https://rebornbf.com" }] },
+    ]);
+  });
+
+  it.each([
+    ["a used or expired code", async () => Response.json({ error: "x" }, { status: 404 })],
+    ["a service that is down", async () => Response.json({ error: "x" }, { status: 503 })],
+    ["no connection", async () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["a page instead of JSON", async () => new Response("<h1>no")],
+    ["no token", async () => Response.json({ messages: [{ role: "user", content: "Hi" }] })],
+    ["a token that isn't one", async () => Response.json({ token: "a b", messages: [{ role: "user", content: "Hi" }] })],
+  ])("leaves everything as it was after %s", async (_, answer) => {
+    conversation.saveToken(TOKEN);
+    fetchMock.mockImplementationOnce(answer);
+    expect(await api.exchangeHandoff("code")).toEqual([]);
+    expect(conversation.readToken()).toBe(TOKEN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

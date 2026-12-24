@@ -39,11 +39,13 @@ import {
   saveConversation,
   type GuideMessage,
   type NewMessage,
+  type SavedMessage,
 } from "./guideConversation";
 import { getConnectionFailure, type GuideFailure } from "./guideFailures";
 import { getLinkButtons, type GuideLinkButton } from "./guideLinks";
 import { fitInArea, getFreeArea, overlaps, splitArea } from "./guidePlacement";
 import { describePlace } from "./guideRegistry";
+import { takeHandoffCode } from "./guideHandoff";
 import { clearSpotlight, lightUp, showSpot } from "./spotlight";
 
 export const GUIDE_ENABLED = Boolean(process.env.NEXT_PUBLIC_GUIDE_API_URL);
@@ -55,6 +57,8 @@ interface GuideContextValue {
   isReplying: boolean;
   /** The conversation is being deleted. */
   isStartingOver: boolean;
+  /** A conversation from Glass Atlas is being fetched. */
+  isContinuing: boolean;
   send: (text: string) => void;
   /** Asks the last question again. */
   retry: () => void;
@@ -80,6 +84,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<GuideMessage[]>(UNREAD);
   const [isReplying, setIsReplying] = useState(false);
   const [isStartingOver, setIsStartingOver] = useState(false);
+  const [isContinuing, setIsContinuing] = useState(false);
   const [tour, setTour] = useState<GuideContextValue["tour"]>(null);
 
   const windowState = useRef(state);
@@ -345,7 +350,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   }, [finish]);
 
   const startOver = useCallback(async () => {
-    if (isStartingOver) return;
+    if (isStartingOver || isContinuing) return;
     stop();
     clearSpotlight();
     setTour(null);
@@ -365,7 +370,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       }
     }
     setMessages([]);
-  }, [add, isStartingOver, stop]);
+  }, [add, isContinuing, isStartingOver, stop]);
 
   const goToStop = useCallback(
     (index: number) => {
@@ -385,6 +390,19 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 
   // ── Opening the pane ───────────────────────────────────────────────────────
 
+  /** Moves the focused window out from under the pane. */
+  const makeRoom = useCallback(() => {
+    const { focusedId, openWindows } = windowState.current;
+    const focused = openWindows.find((w) => w.id === focusedId);
+    const pane = getPaneRect();
+    if (!focused || !pane || focused.minimized || focused.maximized) return;
+    if (!overlaps(focused.geometry, pane)) return;
+    dispatch({
+      type: "resize",
+      payload: { id: focused.id, ...fitInArea(focused.geometry, getFreeArea(pane)) },
+    });
+  }, [dispatch]);
+
   const setOpen = useCallback(
     (open: boolean) => {
       setIsOpen(open);
@@ -393,21 +411,46 @@ export function GuideProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (getView() === "page") return;
-      // Once the pane has a size, move the focused window out from under it.
-      window.requestAnimationFrame(() => {
-        const { focusedId, openWindows } = windowState.current;
-        const focused = openWindows.find((w) => w.id === focusedId);
-        const pane = getPaneRect();
-        if (!focused || !pane || focused.minimized || focused.maximized) return;
-        if (!overlaps(focused.geometry, pane)) return;
-        dispatch({
-          type: "resize",
-          payload: { id: focused.id, ...fitInArea(focused.geometry, getFreeArea(pane)) },
-        });
-      });
+      // Once the pane has a size.
+      window.requestAnimationFrame(makeRoom);
     },
-    [dispatch]
+    [makeRoom]
   );
+
+  // ── Arriving from Glass Atlas ──────────────────────────────────────────────
+
+  const isArriving = useRef(false);
+
+  useEffect(() => {
+    // Taken only once, so development's second run of this does nothing.
+    const code = GUIDE_ENABLED && takeHandoffCode();
+    if (!code) return;
+    isArriving.current = true;
+    setIsOpen(true);
+    setIsContinuing(true);
+    // Holds back a question until it is clear which conversation it belongs to.
+    running.current = new AbortController();
+    void import("./guideApi")
+      .then(({ exchangeHandoff }) => exchangeHandoff(code), () => [])
+      .then((carried) => {
+        const note: SavedMessage = carried.length
+          ? // It goes when the last of them does.
+            { role: "note", text: "Continued from Glass Atlas", at: carried[carried.length - 1].at }
+          : { role: "note", text: "Your conversation on Glass Atlas couldn't be opened here", at: Date.now() };
+        running.current = null;
+        setIsContinuing(false);
+        // After whatever this tab had, which stays to be read.
+        const added = [note, ...carried].map((message) => ({ ...message, id: ++counter.current }));
+        setMessages((current) => [...current, ...added]);
+      });
+  }, []);
+
+  // The window for the address opens a little after the pane.
+  useEffect(() => {
+    if (!isArriving.current || !state.focusedId) return;
+    isArriving.current = false;
+    makeRoom();
+  }, [makeRoom, state.focusedId]);
 
   const value = useMemo<GuideContextValue>(
     () => ({
@@ -416,6 +459,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       messages,
       isReplying,
       isStartingOver,
+      isContinuing,
       send,
       retry,
       stop,
@@ -431,6 +475,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       messages,
       isReplying,
       isStartingOver,
+      isContinuing,
       send,
       retry,
       stop,

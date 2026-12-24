@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { wasHandedOver } from "../Guide/guideHandoff";
 import { PORTFOLIO_LOGO_DARK_SRC } from "../logoAssets";
 import { useView } from "../View/viewState";
 import { completeStartup, isStartupComplete } from "./startupSession";
@@ -67,7 +68,7 @@ export default function StartupSequence() {
   // answer can be read at once and the black panel never flashes.
   const isHydrating = useView() === null;
   const [phase, setPhase] = useState<StartupPhase>(() =>
-    !isHydrating && isStartupComplete() ? "done" : "checking"
+    !isHydrating && (wasHandedOver() || isStartupComplete()) ? "done" : "checking"
   );
   const [progress, setProgress] = useState(0);
   const reduceMotion = useReducedMotion() ?? false;
@@ -75,11 +76,9 @@ export default function StartupSequence() {
 
   useEffect(() => {
     // Someone handed over by the guide is mid-conversation: skip the boot.
-    if (new URLSearchParams(window.location.search).has("handoff")) {
-      completeStartup();
-    }
+    if (wasHandedOver()) completeStartup();
 
-    if (isStartupComplete()) {
+    if (wasHandedOver() || isStartupComplete()) {
       setPhase("done");
       return;
     }

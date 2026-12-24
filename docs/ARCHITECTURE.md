@@ -24,7 +24,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 
 ### App Router
 
-- `src/app/layout.tsx` sets metadata and the two inline view scripts, and mounts `components/View/SiteShell.tsx`, which holds the providers, the shared wallpaper, both views and the guide.
+- `src/app/layout.tsx` sets metadata and the three inline scripts (the guide's handoff code, and two for the view), and mounts `components/View/SiteShell.tsx`, which holds the providers, the shared wallpaper, both views and the guide.
   - `html` element carries `suppressHydrationWarning` (required by `next-themes`).
   - `ThemeProvider` uses `attribute="data-theme"` to match the CSS selector `[data-theme="light"]` in `globals.css`; `defaultTheme="dark"`, `enableSystem={false}`.
   - `WindowManagerProvider` wraps both views, so windows are still open after a visit to the page. It follows the address only while the desktop shows, and changes the address only when a different window comes forward.
@@ -44,7 +44,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 #### StartupSequence (`src/app/components/Desktop/StartupSequence.tsx`)
 
 - Renders above the mounted desktop shell as the boot overlay for `md` and larger viewports.
-- Plays once per browser tab/session using a startup-specific `sessionStorage` flag, falling back to replay when storage is unavailable.
+- Plays once per browser tab/session using a startup-specific `sessionStorage` flag, falling back to replay when storage is unavailable. It doesn't play for someone arriving with a code from Glass Atlas.
 - Phases: `checking` → `boot` (black panel with the portfolio logo and progress bar) → `fading-out` → `done` (unmount). There is no sign-in or lock screen; the boot panel fades straight into the desktop with no click or keypress required.
 - The overlay wrapper sets no background of its own and is `pointer-events-none`, so the boot panel's fade reveals the desktop underneath and never intercepts input. No startup audio is used.
 - Respects `prefers-reduced-motion` by shortening timing and using fade-only transitions.
@@ -281,14 +281,15 @@ Every address can show the desktop or the page. Rationale: RESOLVED-09.
 
 ### The Guide (approved, not yet in production)
 
-An assistant that answers for Aden and operates the desktop. It is shown only when `NEXT_PUBLIC_GUIDE_API_URL` is set, and asks Glass Atlas at that address. The requests and the stream are specified in `docs/GUIDE_API.md` in the Glass Atlas repository. Rationale: RESOLVED-07, RESOLVED-08 and RESOLVED-11.
+An assistant that answers for Aden and operates the desktop. It is shown only when `NEXT_PUBLIC_GUIDE_API_URL` is set, and asks Glass Atlas at that address. The requests and the stream are specified in `docs/GUIDE_API.md` in the Glass Atlas repository. Rationale: RESOLVED-07, RESOLVED-08, RESOLVED-11 and RESOLVED-12.
 
 | File in `src/app/components/Guide/` | What it holds |
 |---|---|
 | `GuideProvider.tsx` | The conversation, running actions, tours |
 | `GuidePane.tsx`, `GuideText.tsx` | The interface, and the simple Markdown in replies |
-| `guideApi.ts` | Asking, reading the stream, deleting. Loaded with `import()` the first time it is needed |
+| `guideApi.ts` | Asking, reading the stream, deleting, exchanging a code. Loaded with `import()` the first time it is needed |
 | `guideConversation.ts` | Message types, and the token and conversation in session storage |
+| `guideHandoff.ts` | Takes a code from Glass Atlas out of the address, and hands it over once |
 | `guideFailures.ts` | Every way an answer can fail, and its words |
 | `guideActions.ts`, `guideRegistry.ts` | Action types and validation; apps, sections and spots |
 | `guideAnswers.ts`, `guideLinks.ts` | Suggested questions and tours with their answers; the addresses that may be offered |
@@ -329,7 +330,14 @@ runAction() ──► windowReducer (open / resize / close) ──► section re
 - **Timing.** Actions are sent as soon as they are known, before the reply text finishes, so the window opens while the answer is being read. Glass Atlas saves an answer just after its end, so the next request waits for the stream to close.
 - **Links.** Only addresses in `guideLinks.ts` or on `https://glassatlas.dev` become links, in the buttons and in the text. Anything else keeps its words. They open in a new tab, and an email address opens the mail app.
 - **Conversation.** What the pane shows is kept in the tab's session storage with the token, so it survives a reload without a request. A message is dropped after 24 hours, as on Glass Atlas. Starting over deletes it there first, and if that fails nothing is cleared and the pane says so. With storage blocked, everything works until the page is left. A tour's Back and Next don't survive a reload.
-- **Handoff (`V3_003`, not built).** `/<route>?handoff=<code>` marks the boot sequence complete, opens the pane, exchanges the code for the conversation copy, and removes the code from the address bar. An expired or used code opens an ordinary empty guide.
+- **Handoff.** `/<route>#handoff=<code>` opens that route with the pane open and the visitor's conversation from Glass Atlas in it. There is no boot sequence and no model request. `/<route>?handoff=<code>` works the same, but see below.
+  - The tab's earlier guide messages stay above, then "Continued from Glass Atlas", then the conversation. The next question belongs to that one (RESOLVED-12). Questions wait while the code is exchanged, 10 seconds at most.
+  - A message keeps the time it was sent on Glass Atlas, so this copy expires with the original.
+  - With a used or expired code, or no connection, the guide opens as usual with one line saying that the conversation couldn't be opened.
+- **Keeping the code secret.** It works for five minutes and only once.
+  - The first script in `<head>` takes it out of the address, before the router or any other script reads it. From then on it is only in memory, until it is sent in the body of the exchange.
+  - After a `#` the browser doesn't send it with the request for the page. After a `?` it is in the first request, so it is in Vercel's request log whatever the site does. For such an address, `next.config.js` sends `Referrer-Policy: origin`, so the requests for scripts and styles that start before the first script don't repeat it.
+  - Either way the browser's own history and its Navigation Timing entry can keep the first address. Nothing on the site reads that entry. An analytics script added later could.
 - **Phones.** Below `md` the same conversation is a sheet over the bottom half of the page, and `open` scrolls the target into the half above it.
 - **Failure.** The daily limit, no connection, an unreachable or broken service, no answer and an answer that was cut off each have their own words. The question stays, with "Try again" where that could help and up to three suggested questions, which need no service. The rest of the site is unaffected. Glass Atlas answers a refused origin without CORS headers, so the browser can't tell that from being unreachable. After 75 seconds of silence the guide gives up. If no API address is configured, the guide is not rendered.
 

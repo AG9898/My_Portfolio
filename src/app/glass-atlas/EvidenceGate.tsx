@@ -11,9 +11,9 @@ export default function EvidenceGate() {
   const level =
     EVIDENCE_LEVELS.find((candidate) => candidate.id === selected) ?? EVIDENCE_LEVELS[0];
   const steps = [
-    { label: "The search finds", value: level.found, stops: false },
-    { label: "The language model", value: level.model, stops: selected === "none" },
-    { label: "The visitor sees", value: level.reply, stops: false },
+    { label: "The search finds", value: level.found },
+    { label: "The language model", value: level.model },
+    { label: "The visitor sees", value: level.reply },
   ];
 
   return (
@@ -46,11 +46,7 @@ export default function EvidenceGate() {
         {steps.map((step) => (
           <div key={step.label} className="px-3.5 py-3 win-md:min-h-[92px]">
             <dt className="text-[12px] text-ink-soft">{step.label}</dt>
-            <dd
-              className={`mt-1 text-[14px] font-medium leading-[1.4] ${step.stops ? "text-tint-ink" : ""}`}
-            >
-              {step.value}
-            </dd>
+            <dd className="mt-1 text-[14px] font-medium leading-[1.4]">{step.value}</dd>
           </div>
         ))}
       </dl>

@@ -35,6 +35,14 @@ const nextConfig = {
           },
         ],
       },
+      // A code from Glass Atlas is a secret for five minutes. The browser asks for
+      // the page's files before a script can take the code out of the address, so
+      // those requests may not name the address they came from.
+      {
+        source: '/(.*)',
+        has: [{ type: 'query', key: 'handoff' }],
+        headers: [{ key: 'Referrer-Policy', value: 'origin' }],
+      },
       {
         source: '/static/(.*)',
         headers: [

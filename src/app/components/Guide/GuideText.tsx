@@ -1,6 +1,6 @@
 // ─── GuideText ────────────────────────────────────────────────────────────────
-// Draws the simple Markdown that replies use: paragraphs, lists, bold, italic,
-// code and links. Text only ever becomes React elements, so markup in a reply
+// Draws the simple Markdown that replies use: paragraphs, lists, quotes, tables,
+// bold, italic, code and links. Text only ever becomes React elements, so markup in a reply
 // shows as it was written. A link keeps its address only if the guide may offer
 // it; otherwise its words stay.
 
@@ -8,7 +8,10 @@ import { Fragment, type ReactNode } from "react";
 import { getAllowedUrl, getLinkProps } from "./guideLinks";
 
 type Block =
-  | { type: "paragraph" | "heading" | "code"; text: string }
+  | { type: "paragraph" | "heading" | "code" | "quote"; text: string }
+  | { type: "rule" }
+  /** The first row is the heading. */
+  | { type: "table"; rows: string[][] }
   | { type: "list"; start: number | null; items: string[] };
 
 type Inline =
@@ -19,6 +22,19 @@ type Inline =
 
 const LIST_ITEM = /^\s*(?:[-*+•]|(\d{1,3})[.)])\s+(.*)$/;
 
+const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
+/** The line under a table's heading. */
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/;
+
+/** A bar in the text of a cell is written \|. */
+const readCells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .replace(/\\\|/g, "\0")
+    .split("|")
+    .map((cell) => cell.replace(/\0/g, "|").trim());
+
 function readBlocks(source: string): Block[] {
   const blocks: Block[] = [];
   let open: Block | null = null;
@@ -27,7 +43,8 @@ function readBlocks(source: string): Block[] {
     open = block;
   };
 
-  for (const line of source.split(/\r?\n/)) {
+  const lines = source.split(/\r?\n/);
+  for (const [index, line] of lines.entries()) {
     const current = open as Block | null;
     const isFence = /^\s*```/.test(line);
     if (current?.type === "code") {
@@ -36,6 +53,7 @@ function readBlocks(source: string): Block[] {
       continue;
     }
     const item = LIST_ITEM.exec(line);
+    const quote = /^\s*>\s?(.*)$/.exec(line);
     const heading = /^#{1,6}\s+(.*)$/.exec(line);
     if (isFence) {
       start({ type: "code", text: "" });
@@ -44,6 +62,16 @@ function readBlocks(source: string): Block[] {
     } else if (heading) {
       start({ type: "heading", text: heading[1].replace(/\*\*/g, "") });
       open = null;
+    } else if (current?.type === "table") {
+      if (!TABLE_RULE.test(line)) current.rows.push(readCells(line));
+    } else if (line.includes("|") && TABLE_RULE.test(lines[index + 1] ?? "")) {
+      start({ type: "table", rows: [readCells(line)] });
+    } else if (RULE.test(line)) {
+      start({ type: "rule" });
+      open = null;
+    } else if (quote) {
+      if (current?.type === "quote") current.text += `\n${quote[1]}`;
+      else start({ type: "quote", text: quote[1] });
     } else if (item) {
       const number = item[1] ? Number(item[1]) : null;
       if (current?.type === "list" && (current.start === null) === (number === null)) {
@@ -53,7 +81,7 @@ function readBlocks(source: string): Block[] {
       }
     } else if (current?.type === "list") {
       current.items[current.items.length - 1] += ` ${line.trim()}`;
-    } else if (current) {
+    } else if (current?.type === "paragraph" || current?.type === "quote") {
       current.text += `\n${line}`;
     } else {
       start({ type: "paragraph", text: line });
@@ -136,6 +164,39 @@ export default function GuideText({ text, isWriting = false }: { text: string; i
             <pre key={index} className="whitespace-pre-wrap font-mono text-[0.92em]">{block.text}</pre>
           );
         }
+        if (block.type === "rule") return <hr key={index} className="border-glass-edge" />;
+        if (block.type === "table") {
+          const [heading, ...rows] = block.rows;
+          return (
+            <div key={index} tabIndex={0} role="group" aria-label="Table" className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+              <table className="text-left [overflow-wrap:normal]">
+                <thead>
+                  <tr>
+                    {heading.map((cell, i) => (
+                      <th key={i} className="border-b border-glass-edge py-1 pr-3 font-semibold">{draw(readInline(cell))}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((cell, j) => (
+                        <td key={j} className="py-1 pr-3 align-top">{draw(readInline(cell))}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+        if (block.type === "quote") {
+          return (
+            <blockquote key={index} className="whitespace-pre-line border-l-2 border-glass-edge pl-2.5">
+              {draw(readInline(block.text))}
+            </blockquote>
+          );
+        }
         return (
           <p
             key={index}
@@ -162,9 +223,10 @@ export function toPlainText(source: string): string {
   return readBlocks(source)
     .flatMap((block) => {
       if (block.type === "code") return [block.text];
-      return (block.type === "list" ? block.items : [block.text]).map((text) =>
-        getWords(readInline(text))
-      );
+      const words = (text: string) => getWords(readInline(text));
+      if (block.type === "rule") return [];
+      if (block.type === "table") return block.rows.map((row) => row.map(words).join(", "));
+      return (block.type === "list" ? block.items : [block.text]).map(words);
     })
     .join("\n");
 }

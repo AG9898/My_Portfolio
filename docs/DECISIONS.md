@@ -248,3 +248,26 @@ another request in the contract; merging the two lists after a reload; and `loca
 leave a conversation on a shared computer.
 
 **Affects:** [`ARCHITECTURE.md`](ARCHITECTURE.md), [`TESTING.md`](TESTING.md)
+
+### RESOLVED-12 — A Conversation From Glass Atlas Becomes The Current One
+
+**Resolved:** 2026-12-24.
+
+**Decision:** When a visitor arrives with a code and already has a guide conversation in this tab, the
+one from Glass Atlas becomes the current one.
+
+- The earlier messages stay in the pane, above "Continued from Glass Atlas". The assistant no longer has
+  them, and nothing in the pane says that it does.
+- Their copy on Glass Atlas is deleted, because no later question or "Start over" could reach it.
+- The link puts the code after a `#`, which a browser never sends to a server. A code after a `?` also
+  works.
+
+**Why:** An exchange always gives a new token, and a question can belong to only one conversation. The
+visitor has just chosen to carry on with the one from Glass Atlas. A code in the query is in Vercel's
+request log before any script runs, and only the `#` prevents that.
+
+**Alternatives rejected:** Joining the two on Glass Atlas, which would need another request in the
+contract; keeping the old conversation current, which would make the link pointless; clearing the old
+messages, which would lose them without asking; and asking the visitor to choose.
+
+**Affects:** [`ARCHITECTURE.md`](ARCHITECTURE.md), [`TESTING.md`](TESTING.md), the link on Glass Atlas

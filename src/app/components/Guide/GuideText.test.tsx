@@ -22,9 +22,21 @@ describe("GuideText", () => {
     );
   });
 
+  it("draws quotes, rules and tables", () => {
+    expect(draw("I wrote:\n> Docs are **infrastructure**.\n> Keep them true.\n\n---\n\nSo do.")).toBe(
+      "<div><p>I wrote:</p><blockquote>Docs are <strong>infrastructure</strong>.\nKeep them true.</blockquote>" +
+        "<hr/><p>So do.</p></div>"
+    );
+    expect(draw("| Note | About |\n|:--|--:|\n| *Loops* | a \\| b |\n| Docs |")).toContain(
+      "<thead><tr><th>Note</th><th>About</th></tr></thead><tbody>" +
+        "<tr><td><em>Loops</em></td><td>a | b</td></tr><tr><td>Docs</td></tr></tbody>"
+    );
+    expect(draw("Either this | or that.")).toBe("<div><p>Either this | or that.</p></div>");
+  });
+
   it("shows HTML as it was written", () => {
     const html = '<img src=x onerror="alert(1)"><script>alert(1)</script>';
-    for (const text of [html, `**${html}**`, `- ${html}`, `\`${html}\``, `\`\`\`\n${html}\n\`\`\``]) {
+    for (const text of [html, `**${html}**`, `- ${html}`, `> ${html}`, `|a|b|\n|-|-|\n|${html}|b|`, `\`${html}\``, `\`\`\`\n${html}\n\`\`\``]) {
       expect(draw(text)).not.toMatch(/<(img|script)/);
       expect(draw(text)).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     }
@@ -48,6 +60,7 @@ describe("GuideText", () => {
 
   it("gives the words alone for the live region", () => {
     expect(toPlainText("**BFR** is:\n- a [game](https://rebornbf.com)\n- `free`")).toBe("BFR is:\na game\nfree");
+    expect(toPlainText("> Quoted\n\n---\n\n|a|b|\n|-|-|\n|**c**|d|")).toBe("Quoted\na, b\nc, d");
   });
 });
 

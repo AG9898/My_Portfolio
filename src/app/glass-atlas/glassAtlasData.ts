@@ -24,7 +24,7 @@ export const EVIDENCE_LEVELS = [
     id: "strong",
     label: "Covered well",
     found: "Notes that clearly match",
-    model: "Gets those passages and nothing else",
+    model: "Is told to answer from those passages",
     reply: "An answer drawn from the notes, with links to them",
   },
   {
@@ -38,8 +38,8 @@ export const EVIDENCE_LEVELS = [
     id: "none",
     label: "Not covered",
     found: "Nothing close enough",
-    model: "Is never called",
-    reply: "A fixed message saying there is no note on that yet",
+    model: "Gets a list of my notes, and is asked not to answer",
+    reply: "A reply saying no note covers it, with links to nearby ones if there are any",
   },
 ] as const;
 
@@ -66,8 +66,9 @@ export const GLASS_ATLAS_HIGHLIGHTS: { title: string; result: string; detail: st
   },
   {
     title: "A message limit without accounts",
-    result: "Ten messages an hour for each browser, and nothing personal stored.",
-    detail: "The limit is tied to an anonymous cookie. The server keeps only a hash of it.",
+    result: "50 messages a day for each browser, and no sign-up.",
+    detail:
+      "The limit is tied to an anonymous ID in a cookie. The server keeps only a hash of it. Conversations are kept under that hash and deleted after 24 hours.",
   },
 ];
 
@@ -169,23 +170,15 @@ export const GLASS_ATLAS_ROUTE: { name: string; detail: string }[] = [
   },
   {
     name: "OpenRouter",
-    detail: "Writes the answer, but only when the search found enough to answer from.",
+    detail:
+      "Writes the answer. When the search doesn't find enough to answer from, it is asked to point to nearby notes instead.",
   },
 ];
 
 export const GLASS_ATLAS_STACK: { label: string; items: string[] }[] = [
   {
     label: "Site",
-    items: [
-      "SvelteKit 2",
-      "Svelte 5",
-      "TypeScript",
-      "Tailwind CSS v4",
-      "Bits UI",
-      "GSAP",
-      "D3",
-      "three.js",
-    ],
+    items: ["SvelteKit 2", "Svelte 5", "TypeScript", "Tailwind CSS v4", "Bits UI"],
   },
   { label: "Data", items: ["Neon Postgres", "pgvector", "Drizzle ORM"] },
   { label: "Answers", items: ["OpenRouter", "text-embedding-3-small"] },
@@ -208,7 +201,7 @@ export const GLASS_ATLAS_REASON =
 export const GLASS_ATLAS_GAPS = {
   title: "When the notes don't cover it.",
   detail:
-    "A language model will answer from its own general knowledge if you let it. To avoid that, the search runs first. If it finds nothing close, the model is never called and the reply says there's no note on that yet.",
+    "A language model will answer from its own general knowledge if you let it. To avoid that, the search runs first. If it finds nothing close, the model gets a list of my notes and is asked to point to nearby ones, not to answer.",
 } as const;
 
 /** Backticks mark what is typed. */
@@ -226,5 +219,5 @@ export const GLASS_ATLAS_MAP = {
 
 export const GLASS_ATLAS_BUILT = {
   title: "How a question gets answered",
-  lead: "The search runs before the model does. The model only gets the passages that were found, and writes its answer from those.",
+  lead: "The search runs before the model does. The model gets the passages that were found, and is told to answer only from those.",
 } as const;

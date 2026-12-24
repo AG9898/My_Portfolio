@@ -75,7 +75,8 @@ Run manually when the desktop shell startup overlay changes:
 | File | What it checks |
 |---|---|
 | `src/app/components/Guide/guideActions.test.ts` | `parseGuideAction` for each action, unknown ids, missing fields, limits, and names such as `__proto__` |
-| `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, stopping, the token with and without storage, and the order of requests |
+| `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, stopping, the token with and without storage, the order of requests, and exchanging a code |
+| `src/app/components/Guide/guideHandoff.test.ts` | The inline script that takes the code out of the address, that it is given out once, and the referrer rule in `next.config.js` |
 | `src/app/components/Guide/GuideText.test.tsx` | Markdown in replies, HTML shown as text, unfinished marks, and which addresses may be linked |
 | `src/app/components/Guide/guideConversation.test.ts` | Saving and restoring, expiry, finding written answers, `settleAction`, and the words for the daily limit |
 | `src/app/components/Guide/guideContent.test.tsx` | `/guide-content.json`: every registry entry is in it, its text is on the page it names, links are on a page, answers and tours use real places and figures, nothing private gets through, and its size |
@@ -104,7 +105,10 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] A tour opens its first stop, then moves only on Next or Back; Stop ends it and leaves windows open.
 - [ ] An action naming an unknown app or section is ignored and the reply still shows.
 - [ ] Typing focus stays in the message box after an action.
-- [ ] `?handoff=` skips the boot sequence, shows the carried conversation, and disappears from the address bar.
+- [ ] `/bfr#handoff=<code>` and `/bfr?handoff=<code>`, on a first visit: no boot sequence, BFR clear of the pane, the conversation under "Continued from Glass Atlas", nothing left in the address bar, and one exchange, also in `npm run dev`. Check in WebKit too.
+- [ ] With an earlier guide conversation in the tab, both show, and the next question belongs to the new one.
+- [ ] A used code, and no connection, open an ordinary guide with one line about it.
+- [ ] No request except the first page's and the exchange's body has the code, in its address or its `Referer`.
 - [ ] With the API blocked, the rest of the desktop works and the pane explains itself.
 - [ ] On the page and on a phone, actions scroll to the right section and ring the right spot, and the input does not trigger zoom.
 - [ ] Reduced motion: no smooth scrolling, no pulsing spotlight.

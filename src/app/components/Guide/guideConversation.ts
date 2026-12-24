@@ -26,7 +26,7 @@ export type NewMessage = MessageContent;
 const TOKEN_KEY = "portfolio-guide-token";
 const CONVERSATION_KEY = "portfolio-guide-conversation";
 /** As long as Glass Atlas keeps a message. */
-const KEPT_MS = 24 * 60 * 60 * 1000;
+export const KEPT_MS = 24 * 60 * 60 * 1000;
 
 function read(key: string): string | null {
   try {
@@ -50,11 +50,12 @@ let tokenInMemory: string | null = null;
 
 export const readToken = () => read(TOKEN_KEY) ?? tokenInMemory;
 
-/** `value` comes from the API. Anything that can't go in a header is ignored. */
-export function saveToken(value: unknown) {
-  if (typeof value !== "string" || !/^[\w-]{1,200}$/.test(value)) return;
+/** `value` comes from the API. False, and nothing saved, when it can't go in a header. */
+export function saveToken(value: unknown): boolean {
+  if (typeof value !== "string" || !/^[\w-]{1,200}$/.test(value)) return false;
   tokenInMemory = value;
   write(TOKEN_KEY, value);
+  return true;
 }
 
 /** `isReplying` marks a question that was still waiting for its answer. */

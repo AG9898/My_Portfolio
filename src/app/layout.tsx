@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
+import { HANDOFF_SCRIPT } from "./components/Guide/guideHandoff";
 import SiteShell from "./components/View/SiteShell";
 import { ARRIVAL_SCRIPT, VIEW_SCRIPT } from "./components/View/viewScript";
 import { PORTFOLIO_LOGO_SRC } from "./components/logoAssets";
@@ -35,6 +36,8 @@ export default function RootLayout(_props: Readonly<{ children: React.ReactNode 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* First: it takes a one-time code out of the address. */}
+        <script dangerouslySetInnerHTML={{ __html: HANDOFF_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: VIEW_SCRIPT }} />
       </head>
       <body

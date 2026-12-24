@@ -151,6 +151,7 @@ export default function GuidePane() {
     messages,
     isReplying,
     isStartingOver,
+    isContinuing,
     send,
     retry,
     stop,
@@ -211,7 +212,9 @@ export default function GuidePane() {
     setOpen(false);
   }
 
-  const isBusy = isReplying || isStartingOver;
+  const isBusy = isReplying || isStartingOver || isContinuing;
+  /** Nothing has been asked. There can be a line about a conversation that didn't come along. */
+  const isUnused = messages.every(({ role }) => role === "note");
   const canSend = !isBusy && draft.trim() !== "";
 
   function handleSubmit(event: FormEvent) {
@@ -272,7 +275,7 @@ export default function GuidePane() {
               {messages.length > 0 && (
                 <button
                   type="button"
-                  disabled={isStartingOver}
+                  disabled={isStartingOver || isContinuing}
                   onClick={() => {
                     focusPane();
                     startOver();
@@ -300,7 +303,7 @@ export default function GuidePane() {
               aria-label="Conversation"
               className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
             >
-              {messages.length === 0 && (
+              {isUnused && !isContinuing && (
                 <>
                   <p className={`${BUBBLE} self-start rounded-bl-md bg-chrome`}>
                     Ask me about anything here and I&apos;ll{" "}
@@ -319,9 +322,9 @@ export default function GuidePane() {
                   isWriting={isReplying && message === last}
                 />
               ))}
-              {isReplying && last?.role !== "guide" && (
+              {(isContinuing || (isReplying && last?.role !== "guide")) && (
                 <p className="shrink-0 self-start px-3 text-[14px] text-label-tertiary md:text-[12px]">
-                  Thinking…
+                  {isContinuing ? "Getting your conversation from Glass Atlas…" : "Thinking…"}
                 </p>
               )}
               {last?.role === "failure" && !isBusy && (

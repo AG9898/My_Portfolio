@@ -3,9 +3,14 @@
 // Load it with import(): most visitors never ask anything that needs it.
 // Everything that arrives is checked here before the rest of the guide sees it.
 
-import type { View } from "../View/viewState";
-import { parseGuideAction, type GuideAction, type GuidePlace } from "./guideActions";
-import { readToken, saveToken } from "./guideConversation";
+import { getView, type View } from "../View/viewState";
+import {
+  describeAction,
+  parseGuideAction,
+  type GuideAction,
+  type GuidePlace,
+} from "./guideActions";
+import { KEPT_MS, readToken, saveToken, type SavedMessage } from "./guideConversation";
 import { getConnectionFailure, getLimitFailure, type GuideFailure } from "./guideFailures";
 import { parseGuideLinks, type GuideLinkButton } from "./guideLinks";
 
@@ -38,7 +43,8 @@ const ENDPOINT = `${process.env.NEXT_PUBLIC_GUIDE_API_URL?.replace(/\/+$/, "")}/
 const SILENCE_MS = 75_000;
 /** After an answer, Glass Atlas keeps the stream open while it saves it. */
 const SAVING_MS = 5_000;
-const DELETE_MS = 10_000;
+/** For the requests that need no model. */
+const SHORT_MS = 10_000;
 
 /**
  * Settles once the last answer is saved. The next request waits for it, so a
@@ -126,21 +132,77 @@ export async function* askGuide(
 }
 
 /** Starts over on Glass Atlas. False when it couldn't. */
-export async function deleteConversation(): Promise<boolean> {
+export async function deleteConversation(token = readToken()): Promise<boolean> {
   await lastAnswer;
-  const connection = new AbortController();
-  const timer = setTimeout(() => connection.abort(), DELETE_MS);
+  const { signal, clear } = giveUpAfter(SHORT_MS);
   try {
-    return (await call(ENDPOINT, "DELETE", connection.signal)).ok;
+    return (await call(ENDPOINT, "DELETE", signal, undefined, token)).ok;
   } catch {
     return false;
   } finally {
-    clearTimeout(timer);
+    clear();
   }
 }
 
-function call(url: string, method: string, signal: AbortSignal, body?: unknown) {
-  const token = readToken();
+/**
+ * Exchanges a code from Glass Atlas for a copy of the conversation there, which
+ * is the one the next question belongs to. Empty when that isn't possible, and
+ * then nothing has changed.
+ */
+export async function exchangeHandoff(code: string): Promise<SavedMessage[]> {
+  const { signal, clear } = giveUpAfter(SHORT_MS);
+  try {
+    const response = await call(`${ENDPOINT}/handoff`, "POST", signal, { code }, null);
+    if (!response.ok) return [];
+    const { token, messages } = Object(await response.json()) as Record<string, unknown>;
+    const previous = readToken();
+    if (!saveToken(token)) return [];
+    // Nothing asks about the tab's earlier conversation again, so Glass Atlas
+    // needn't keep it. If this fails, it is gone within 24 hours anyway.
+    if (previous) void deleteConversation(previous);
+    return Array.isArray(messages) ? messages.flatMap((m) => readHandedOver(m, Date.now())) : [];
+  } catch {
+    return [];
+  } finally {
+    clear();
+  }
+}
+
+/** One message from the exchange, as the lines it is in the pane. */
+function readHandedOver(value: unknown, now: number): SavedMessage[] {
+  const message = Object(value) as Record<string, unknown>;
+  const { role, content } = message;
+  if (typeof content !== "string" || !content.trim()) return [];
+  // When it was sent, so that this copy expires with the original.
+  const sent = typeof message.at === "string" ? Date.parse(message.at) : NaN;
+  const at = sent <= now ? sent : now;
+  if (now - at >= KEPT_MS) return [];
+  if (role === "user") return [{ role: "visitor", text: content, at }];
+  if (role !== "assistant") return [];
+
+  const action = parseGuideAction(message.action);
+  const links = parseGuideLinks(message.links);
+  return [
+    ...(action && action.type !== "tour"
+      ? [{ role: "action" as const, text: describeAction(action, getView()), action, at }]
+      : []),
+    { role: "guide", text: content, at, ...(links.length > 0 && { links }) },
+  ];
+}
+
+function giveUpAfter(ms: number) {
+  const connection = new AbortController();
+  const timer = setTimeout(() => connection.abort(), ms);
+  return { signal: connection.signal, clear: () => clearTimeout(timer) };
+}
+
+function call(
+  url: string,
+  method: string,
+  signal: AbortSignal,
+  body?: unknown,
+  token: string | null = readToken()
+) {
   return fetch(url, {
     method,
     headers: {

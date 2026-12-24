@@ -2344,7 +2344,7 @@
       "id": "V3_003",
       "title": "Continue a conversation that started on Glass Atlas",
       "description": "The contract is docs/GUIDE_API.md in the Glass Atlas repository, branch feature/portfolio-guide (local: /home/ag9898/projects/Glass-Atlas/.claude/worktrees/redesign-stage-one/docs/GUIDE_API.md). Replace the scripted handoff with the real exchange. A visitor arrives at /<route>?handoff=<code>, sees that project with the pane open and their conversation in it, and carries on. No model request is made on arrival.",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "group_id": "V3_GUIDE",
       "depends_on": [
