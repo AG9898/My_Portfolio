@@ -2413,6 +2413,44 @@
         "npx tsc --noEmit",
         "npm run build"
       ]
+    },
+    {
+      "id": "V3_005",
+      "title": "Make the guide feel like a live conversation",
+      "description": "Answers arrive in lumps and are shown in lumps. Smooth them, and polish waiting, sending and stopping, in the way Messages on a Mac does it.",
+      "status": "todo",
+      "priority": "high",
+      "group_id": "V3_GUIDE",
+      "depends_on": [
+        "V3_004"
+      ],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "While nothing has arrived, a small moving indicator shows that an answer is coming, in the site's own style, with words a screen reader gets. It appears at once after sending and gives way to the text without a jump.",
+        "Text appears at an even, readable pace instead of in the lumps the network delivers. It catches up when a lot is waiting, is never more than about half a second behind, and shows the rest quickly once the answer is complete. Answers never feel slower than today: the first words show as soon as they arrive.",
+        "Half-written formatting (links, bold, lists, tables, code) never flashes as raw characters, and nothing already shown moves when more arrives.",
+        "The conversation follows new text only while the visitor is at the end of it. Scrolling up stops that, and going back to the end resumes it.",
+        "The sent question appears at once with a short movement, and Send becomes Stop and back without a jump. Stop keeps exactly what is shown.",
+        "With reduced motion, text appears as it arrives and the indicator doesn't move. In a hidden tab nothing is held back. Screen readers hear what they hear today, not every word.",
+        "Written answers and saved conversations never pretend to think or type for longer than a moment.",
+        "Recorded evidence, from a stand-in that delivers text in uneven lumps: how much text each frame adds before and after, and no long frames on a phone-sized page with the processor slowed four times.",
+        "The window an answer opens and the text arriving in the pane don't make each other stutter."
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/TESTING.md"
+      ],
+      "files": [
+        "src/app/components/Guide/GuidePane.tsx",
+        "src/app/components/Guide/GuideProvider.tsx",
+        "src/app/components/Guide/GuideText.tsx"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
+      ]
     }
   ]
 }
