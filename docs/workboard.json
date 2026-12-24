@@ -2451,6 +2451,45 @@
         "npx tsc --noEmit",
         "npm run build"
       ]
+    },
+    {
+      "id": "V3_006",
+      "title": "Let the guide close, minimise and arrange windows, and change the theme",
+      "description": "The guide can open, compare, close one app and switch views. Add closing several or all, minimise, maximise, tidy, and light and dark, only when a visitor asks for exactly that. The plan is _work/guide/desktop-actions.md in the Glass Atlas worktrees. Glass Atlas sends these actions in CHAT-12C, which is released after this.",
+      "status": "todo",
+      "priority": "high",
+      "group_id": "V3_GUIDE",
+      "depends_on": [
+        "V3_005"
+      ],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "Every action in the plan's table is checked strictly and carried out as the real buttons do it, with the same movement, also with reduced motion.",
+        "Existing actions keep their form and behaviour, and an action with an unknown app or field is refused.",
+        "Closing several windows leaves a line with \"Reopen them\", which brings back the same windows at the same sizes and places, once.",
+        "After closing everything, a reload doesn't bring a window back. The guide stays open and focus stays in the question box.",
+        "Tidy leaves every open window visible and clear of the guide's pane at 1024 to 1920 wide. Two windows are side by side.",
+        "In the page view and on a phone, window actions do nothing and the guide says why in one sentence. Light and dark works everywhere.",
+        "What the guide says matches what happened, such as when nothing was open.",
+        "Saved conversations show these actions as lines and never run them again.",
+        "The live Glass Atlas and the live Waypoint can be opened by an ordinary open action that the content file lists."
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/TESTING.md"
+      ],
+      "files": [
+        "src/app/components/Guide/GuideProvider.tsx",
+        "src/app/components/Guide/guideContentCheck.ts",
+        "src/app/components/WindowManager/windowReducer.ts",
+        "src/app/components/WindowManager/WindowRenderer.tsx"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
+      ]
     }
   ]
 }
