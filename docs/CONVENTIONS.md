@@ -128,7 +128,8 @@ Normative guide for code in this portfolio. Read before writing new UI architect
 - Mark places worth pointing at with `data-guide-spot="<id>"` on the smallest element that makes sense alone.
 - Keep a page's sentences in its data file, not in its JSX, so the published [content file](ARCHITECTURE.md#the-content-file) can use them. When a page gains text, add it to `SECTION_LINES` too.
 - Suggested questions, their answers and tours go in `guideAnswers.ts`. Say only what a page says; a test checks the figures. An address goes in `guideLinks.ts` only once a page links to it.
-- Render reply text as text. Never inject it as HTML.
+- Render reply text with `GuideText`, which only makes React elements. Never inject it as HTML. An address from a reply goes through `getAllowedUrl`.
+- Load `guideApi.ts` with `import()`, so visitors who never ask don't download it.
 - Do not move keyboard focus into a window the guide opens. The visitor is usually still typing; announce the change through the conversation's live region instead.
 
 ### Scroll Containers in App Windows

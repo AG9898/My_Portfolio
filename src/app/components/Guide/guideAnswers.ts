@@ -129,3 +129,23 @@ export const GUIDE_TOURS: readonly GuideTour[] = [
     ],
   },
 ];
+
+const WRITTEN: readonly (GuideQuestion | GuideTour)[] = [...GUIDE_TOURS, ...GUIDE_QUESTIONS];
+
+/** Only the words count, so a typed "whats the biggest thing youve shipped" matches. */
+const getWords = (text: string) =>
+  text.toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** The written answer or tour for a suggested question. Any other wording has none. */
+export function findWritten(message: string): GuideQuestion | GuideTour | null {
+  const words = getWords(message);
+  return WRITTEN.find(({ question }) => getWords(question) === words) ?? null;
+}
+
+/** Questions to suggest, tours first, without the ones already asked. */
+export function getSuggestions(count: number, asked: readonly string[] = []): string[] {
+  const done = asked.map(getWords);
+  return WRITTEN.map(({ question }) => question)
+    .filter((question) => !done.includes(getWords(question)))
+    .slice(0, count);
+}

@@ -402,3 +402,9 @@ browser's Back, so `WaypointPhone` gives the frame a new `key` instead.
 amount of money or an address that isn't already a public link gets into it. A build error that
 starts with "guide-content.json can't be published" means the text in a data file needs fixing, not
 the check. See "The content file" in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+### 2026-12-24 — Next's Router Leaves The Site When Offline
+
+`router.push` fetches the route. If that fails it falls back to a normal page load, which offline is the
+browser's error page. `WindowManagerProvider` therefore only changes the address when the browser is
+offline. Online it still uses the router, because project routes have titles of their own.

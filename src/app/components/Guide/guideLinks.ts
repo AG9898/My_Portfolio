@@ -1,6 +1,7 @@
 // ─── Guide links ──────────────────────────────────────────────────────────────
 // Every outside address the guide may offer, as a button and never by itself.
-// All of them are already on a page. Waypoint has none: the app is private.
+// All of them are already on a page. Waypoint has none: the app is private. A
+// reply can also point at a page on Glass Atlas. Any other address is refused.
 
 import { BFR_LINKS } from "@/app/bfr/bfrData";
 import { BUDDY_LINKS } from "@/app/buddy/buddyData";
@@ -41,3 +42,55 @@ export const GUIDE_LINKS = [
 ] as const satisfies readonly GuideLink[];
 
 export type GuideLinkId = (typeof GUIDE_LINKS)[number]["id"];
+
+/** A button under a reply. */
+export interface GuideLinkButton {
+  label: string;
+  url: string;
+}
+
+const GLASS_ATLAS = new URL(GLASS_ATLAS_LINKS.site.href);
+/** Pages of Glass Atlas that its own answers link to without a domain. */
+const GLASS_ATLAS_PATH = /^\/(?:notes\/[a-z0-9-]+|how-it-works)$/;
+const MAX_BUTTONS = 4;
+const MAX_LABEL_LENGTH = 80;
+
+/** The address to link to, or null when it isn't one the guide may offer. */
+export function getAllowedUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  let url: URL;
+  try {
+    url = GLASS_ATLAS_PATH.test(value) ? new URL(value, GLASS_ATLAS) : new URL(value);
+  } catch {
+    return null;
+  }
+  const listed = GUIDE_LINKS.find((link) => new URL(link.url).href === url.href);
+  if (listed) return listed.url;
+  const isGlassAtlas = url.protocol === "https:" && url.host === GLASS_ATLAS.host;
+  return isGlassAtlas && !url.username && !url.password ? url.href : null;
+}
+
+/** The buttons for a reply's links. Anything that isn't allowed is left out. */
+export function parseGuideLinks(value: unknown): GuideLinkButton[] {
+  if (!Array.isArray(value)) return [];
+  const buttons: GuideLinkButton[] = [];
+  for (const item of value as unknown[]) {
+    const { label, url } = Object(item) as { label?: unknown; url?: unknown };
+    const allowed = getAllowedUrl(url);
+    if (!allowed || typeof label !== "string" || !label.trim()) continue;
+    if (buttons.some((button) => button.url === allowed)) continue;
+    buttons.push({ label: label.trim().slice(0, MAX_LABEL_LENGTH), url: allowed });
+  }
+  return buttons.slice(0, MAX_BUTTONS);
+}
+
+/** Web pages open in a new tab. An email address opens the mail app. */
+export const getLinkProps = (url: string) =>
+  url.startsWith("https:")
+    ? { href: url, target: "_blank", rel: "noopener noreferrer" }
+    : { href: url };
+
+/** The buttons for a written answer. */
+export function getLinkButtons(ids: readonly GuideLinkId[] = []): GuideLinkButton[] {
+  return GUIDE_LINKS.filter(({ id }) => ids.includes(id)).map(({ label, url }) => ({ label, url }));
+}

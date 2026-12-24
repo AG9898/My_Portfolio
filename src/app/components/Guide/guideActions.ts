@@ -25,6 +25,9 @@ export type GuideAction =
   | { type: "view"; view: View; place?: GuidePlace }
   | { type: "tour"; steps: GuideStop[] };
 
+/** An action that does one thing. A tour is a series of `open`. */
+export type RunnableAction = Exclude<GuideAction, { type: "tour" }>;
+
 const MAX_TOUR_STEPS = 8;
 const MAX_SAY_LENGTH = 600;
 
@@ -91,11 +94,43 @@ export function parseGuideAction(value: unknown): GuideAction | null {
   }
 }
 
+export interface GuideSurroundings {
+  view: View;
+  /** False on screens too small for windows. */
+  hasDesktop: boolean;
+  openApps: readonly AppId[];
+}
+
+/**
+ * What an action comes to where the visitor is. One that can't be done there
+ * leaves a line saying why, and still goes to the place it named.
+ */
+export function settleAction(
+  action: RunnableAction,
+  { view, hasDesktop, openApps }: GuideSurroundings
+): { action: RunnableAction | null; note?: string } {
+  if (action.type === "close") {
+    if (view === "page") {
+      return { action: null, note: "There are no windows to close on the page" };
+    }
+    if (!openApps.includes(action.app)) {
+      return { action: null, note: `${describePlace(action.app)} isn't open` };
+    }
+  }
+  if (action.type === "view") {
+    const open: RunnableAction | null = action.place ? { type: "open", ...action.place } : null;
+    if (action.view === view) {
+      return open ? { action: open } : { action: null, note: `This is already the ${view}` };
+    }
+    if (action.view === "desktop" && !hasDesktop) {
+      return { action: open, note: "The desktop needs a wider screen than this one" };
+    }
+  }
+  return { action };
+}
+
 /** The line left in the conversation after an action runs. */
-export function describeAction(
-  action: Exclude<GuideAction, { type: "tour" }>,
-  view: View
-): string {
+export function describeAction(action: RunnableAction, view: View): string {
   switch (action.type) {
     case "open":
       return `${view === "page" ? "Went to" : "Opened"} ${describePlace(action.app, action.section)}`;

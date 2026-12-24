@@ -148,7 +148,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 - Observes `focusedId` and the focused window route, then calls `router.push(route)` when the focused window changes and the browser URL is stale. If no window is focused, the current URL is left unchanged.
 - `useWindowManager()` hook returns context value; throws if called outside the provider.
 - Mounted in `layout.tsx` wrapping the desktop root so all shell components (Dock, DesktopShortcuts, MenuBar) and window components share one state instance.
-- Focus-driven URL sync uses `router.push(route, { scroll: false })` so opening, focusing, closing, and restoring windows does not trigger browser or App Router scroll restoration jumps inside the fixed desktop shell.
+- Focus-driven URL sync uses `router.push(route, { scroll: false })` so opening, focusing, closing, and restoring windows does not trigger browser or App Router scroll restoration jumps inside the fixed desktop shell. Offline it uses `history.pushState` instead, because a route that can't be fetched makes the router leave the site.
 - Dock opens, desktop shortcut opens, and direct route entry pass centered default positions into the reducer so new windows appear centered by default.
 
 #### WindowRenderer (`src/app/components/WindowManager/WindowRenderer.tsx`)
@@ -281,9 +281,19 @@ Every address can show the desktop or the page. Rationale: RESOLVED-09.
 
 ### The Guide (approved, not yet in production)
 
-An assistant that answers for Aden and operates the desktop. A prototype with scripted answers is on `feature/chat-guide`, shown only when `NEXT_PUBLIC_GUIDE_DEMO=1`. Rationale: RESOLVED-07 and RESOLVED-08.
+An assistant that answers for Aden and operates the desktop. It is shown only when `NEXT_PUBLIC_GUIDE_API_URL` is set, and asks Glass Atlas at that address. The requests and the stream are specified in `docs/GUIDE_API.md` in the Glass Atlas repository. Rationale: RESOLVED-07, RESOLVED-08 and RESOLVED-11.
 
-The prototype lives in `src/app/components/Guide/`: `guideRegistry.ts` (apps, sections, spots), `guideActions.ts` (action types and validation), `guidePlacement.ts` (free area beside the pane), `spotlight.ts` (scroll and highlight), `GuideProvider.tsx` (conversation, running actions), `GuidePane.tsx` (interface), `guideLinks.ts` (public links), `guideAnswers.ts` (suggested questions and tours, with their answers), `guideContent.ts` (the published file), `guideContentCheck.ts` (what may not be in it), and `demoAnswers.ts` (matches typed requests to written replies, removed once the API is connected). It implements `open`, `compare`, `close`, `tour`, and `view`; `link` is not built yet.
+| File in `src/app/components/Guide/` | What it holds |
+|---|---|
+| `GuideProvider.tsx` | The conversation, running actions, tours |
+| `GuidePane.tsx`, `GuideText.tsx` | The interface, and the simple Markdown in replies |
+| `guideApi.ts` | Asking, reading the stream, deleting. Loaded with `import()` the first time it is needed |
+| `guideConversation.ts` | Message types, and the token and conversation in session storage |
+| `guideFailures.ts` | Every way an answer can fail, and its words |
+| `guideActions.ts`, `guideRegistry.ts` | Action types and validation; apps, sections and spots |
+| `guideAnswers.ts`, `guideLinks.ts` | Suggested questions and tours with their answers; the addresses that may be offered |
+| `guidePlacement.ts`, `spotlight.ts` | Free area beside the pane; scrolling and highlighting |
+| `guideContent.ts`, `guideContentCheck.ts` | The published file, and what may not be in it |
 
 ```text
 visitor's message + focused app/section
@@ -292,7 +302,7 @@ visitor's message + focused app/section
 Glass Atlas chat API ──► reply text (streamed) + actions
         │
         ▼
-validateAction()  ── unknown app or section? dropped, text still shown
+parseGuideAction() ── unknown app or section? dropped, text still shown
         │
         ▼
 runAction() ──► windowReducer (open / resize / close) ──► section request ──► spotlight
@@ -307,18 +317,21 @@ runAction() ──► windowReducer (open / resize / close) ──► section re
 | `view` | `view` (`desktop` or `page`), `app?`, `section?` | Switches view, landing on the given place, or the matching one | Only when the visitor asked for it, or as the first step of an answer that needs the other view |
 | `close` | `app` | Closes that window | Only when the visitor asked for it |
 | `tour` | `steps[]` of `{ app, section?, spot?, say }` | Opens the first stop and shows Back, Next, and Stop | First stop only |
-| `link` | `id` from the published link list | Shows a button to an external page | Never |
+| `link` | `label`, `url`, in the stream's own `links` event | Shows a button under the reply | Never |
 
 - **Registry.** One typed list of apps, sections, and spots is the source for the guide, the published content file, and validation on both sides. App ids come from `appMetadata.ts`; section ids are the ones the pages already use.
-- **Validation runs twice.** Glass Atlas checks actions before sending them, and the portfolio checks again before running them. Never pass an id from a reply into a selector, route, or URL without a registry lookup.
+- **What is asked.** A suggested question or tour, pressed or typed in the same words, is answered from `guideAnswers.ts` at once and without a request. Everything else goes to the API.
+- **Validation runs twice.** Glass Atlas checks actions before sending them, and the portfolio checks again before running them. Never pass an id from a reply into a selector, route, or URL without a registry lookup. `settleAction` then fits the action to where the visitor is: it won't switch a small screen to the desktop or close a window that isn't there, and leaves a line saying so.
 - **Section requests.** Pages own their active section. A page opts in with one hook that applies a requested section and otherwise leaves its state alone, so the window's own tabs keep working as before.
 - **Page view (Phase 6).** Every app and section has a matching place on the page. In that view `open` scrolls there, unfolds it if needed and rings it, `compare` goes to the first place and offers the second as a button, and `close` does nothing. The conversation sits above both views, so it survives a switch. `view` is refused with an explanation on screens too small for the desktop.
 - **Placement.** Windows opened by the guide are placed in the free area beside the pane. A window the visitor has already arranged is only moved if the pane would cover it.
-- **Context.** Each message carries the focused app and section, so "what is this built with?" needs no project name.
-- **Timing.** Actions are sent as soon as they are known, before the reply text finishes, so the window opens while the answer is being read.
-- **Handoff.** `/<route>?handoff=<code>` marks the boot sequence complete, opens the pane, exchanges the code for the conversation copy, and removes the code from the address bar. An expired or used code opens an ordinary empty guide.
+- **Context.** Each message carries the view, whether a desktop is possible, and the focused app and section, so "what is this built with?" needs no project name. Glass Atlas knows only the questions it answered itself. A follow-up to a written answer is sent as it is, and the place that answer opened says what it is about.
+- **Timing.** Actions are sent as soon as they are known, before the reply text finishes, so the window opens while the answer is being read. Glass Atlas saves an answer just after its end, so the next request waits for the stream to close.
+- **Links.** Only addresses in `guideLinks.ts` or on `https://glassatlas.dev` become links, in the buttons and in the text. Anything else keeps its words. They open in a new tab, and an email address opens the mail app.
+- **Conversation.** What the pane shows is kept in the tab's session storage with the token, so it survives a reload without a request. A message is dropped after 24 hours, as on Glass Atlas. Starting over deletes it there first, and if that fails nothing is cleared and the pane says so. With storage blocked, everything works until the page is left. A tour's Back and Next don't survive a reload.
+- **Handoff (`V3_003`, not built).** `/<route>?handoff=<code>` marks the boot sequence complete, opens the pane, exchanges the code for the conversation copy, and removes the code from the address bar. An expired or used code opens an ordinary empty guide.
 - **Phones.** Below `md` the same conversation is a sheet over the bottom half of the page, and `open` scrolls the target into the half above it.
-- **Failure.** If the API cannot be reached, the pane says so and the rest of the desktop is unaffected. If no API address is configured, the guide is not rendered.
+- **Failure.** The daily limit, no connection, an unreachable or broken service, no answer and an answer that was cut off each have their own words. The question stays, with "Try again" where that could help and up to three suggested questions, which need no service. The rest of the site is unaffected. Glass Atlas answers a refused origin without CORS headers, so the browser can't tell that from being unreachable. After 75 seconds of silence the guide gives up. If no API address is configured, the guide is not rendered.
 
 #### The content file
 

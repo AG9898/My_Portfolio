@@ -186,9 +186,13 @@ It is a native part of both views, so it borrows from Messages and uses the port
 |---|---|
 | Open pane | `.glass`, 12px radius, 340px wide, 16px from the bottom right corner |
 | Closed button | `.glass`, pill, same corner. On the page it is shorter and gives way; see [The page view](#the-page-view) |
-| Visitor's message | `bg-accent` bubble, right aligned |
-| Reply | `bg-chrome` bubble, left aligned |
-| Action line | Centred, 11px, with the app's own icon; it is a button that repeats the action |
+| Visitor's message | `bg-accent-strong` bubble, right aligned |
+| Reply | `bg-chrome` bubble, left aligned. Bold, italic, lists, code and links; headings are bold lines |
+| Action line | Centred, 11px; it is a button that repeats the action |
+| Links and suggestions | Hairline pills, 12px. Links sit under their reply with an arrow; at most four suggestions |
+| Something went wrong | Plain 12px text without a bubble or a warning colour, then "Try again" and up to three suggestions as pills |
+| Send button | Turns into Stop, a small square, while a reply arrives |
+| Header | Always says the answers are AI and kept for 24 hours. "Start over" appears once there is a conversation |
 | Spotlight | 2px accent ring around the spot, fading after about two seconds; a still ring under reduced motion |
 | On the page | Same corner and width, 430px tall, so what it points at fits above it |
 | Phone | Sheet over the bottom 52% of the screen, on solid paper, 15px messages, 44px controls, 16px input text so iOS does not zoom |

@@ -3,8 +3,9 @@
 // ─── GuideProvider ────────────────────────────────────────────────────────────
 // Holds the guide's conversation and runs its actions: on the desktop through the
 // window manager, on the page by scrolling. It sits above both views, so the
-// conversation survives a switch. Action contract: docs/ARCHITECTURE.md, "The
-// Guide".
+// conversation survives a switch. Suggested questions and tours are answered
+// here; anything else is asked through guideApi.ts. Action contract:
+// docs/ARCHITECTURE.md, "The Guide".
 
 import {
   createContext,
@@ -24,85 +25,90 @@ import { canShowDesktop, getView } from "../View/viewState";
 import { useOpenCompanion } from "../WindowManager/useOpenCompanion";
 import { useWindowManager } from "../WindowManager/WindowManagerProvider";
 import type { WindowGeometry } from "../WindowManager/windowReducer";
-import { getDemoHandoff, getDemoReply, type GuideReply } from "./demoAnswers";
 import {
   describeAction,
-  parseGuideAction,
-  type GuideAction,
+  settleAction,
   type GuidePlace,
   type GuideStop,
+  type RunnableAction,
 } from "./guideActions";
+import { findWritten } from "./guideAnswers";
+import {
+  readConversation,
+  readToken,
+  saveConversation,
+  type GuideMessage,
+  type NewMessage,
+} from "./guideConversation";
+import { getConnectionFailure, type GuideFailure } from "./guideFailures";
+import { getLinkButtons, type GuideLinkButton } from "./guideLinks";
 import { fitInArea, getFreeArea, overlaps, splitArea } from "./guidePlacement";
 import { describePlace } from "./guideRegistry";
 import { clearSpotlight, lightUp, showSpot } from "./spotlight";
 
-export const GUIDE_ENABLED = process.env.NEXT_PUBLIC_GUIDE_DEMO === "1";
-
-type RunnableAction = Exclude<GuideAction, { type: "tour" }>;
-
-export type GuideMessage =
-  | { id: number; role: "visitor" | "guide"; text: string }
-  | { id: number; role: "action"; text: string; action: RunnableAction }
-  | { id: number; role: "note"; text: string };
-
-type NewMessage = GuideMessage extends infer M
-  ? M extends GuideMessage
-    ? Omit<M, "id">
-    : never
-  : never;
+export const GUIDE_ENABLED = Boolean(process.env.NEXT_PUBLIC_GUIDE_API_URL);
 
 interface GuideContextValue {
   isOpen: boolean;
   setOpen: (open: boolean) => void;
   messages: GuideMessage[];
   isReplying: boolean;
+  /** The conversation is being deleted. */
+  isStartingOver: boolean;
   send: (text: string) => void;
+  /** Asks the last question again. */
+  retry: () => void;
+  /** Ends the answer that is arriving. */
+  stop: () => void;
+  startOver: () => void;
   rerun: (action: RunnableAction) => void;
-  tour: { steps: GuideStop[]; index: number } | null;
+  tour: { steps: readonly GuideStop[]; index: number } | null;
   goToStop: (index: number) => void;
   stopTour: () => void;
 }
 
 const GuideContext = createContext<GuideContextValue | null>(null);
 
-const REPLY_DELAY_MS = 450;
-const WORD_DELAY_MS = 28;
-
-const prefersReducedMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Before the tab's own copy has been read. Saving this would overwrite it. */
+const UNREAD: GuideMessage[] = [];
 
 export function GuideProvider({ children }: { children: ReactNode }) {
   const { state, dispatch } = useWindowManager();
   const { getCurrentPlace, openWindow, switchView } = useSiteNavigator();
   const openCompanion = useOpenCompanion();
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<GuideMessage[]>([]);
+  const [messages, setMessages] = useState<GuideMessage[]>(UNREAD);
   const [isReplying, setIsReplying] = useState(false);
+  const [isStartingOver, setIsStartingOver] = useState(false);
   const [tour, setTour] = useState<GuideContextValue["tour"]>(null);
 
   const windowState = useRef(state);
   windowState.current = state;
   const counter = useRef(0);
-  const timers = useRef(new Set<number>());
-
-  const later = useCallback((run: () => void, delay: number) => {
-    const id = window.setTimeout(() => {
-      timers.current.delete(id);
-      run();
-    }, delay);
-    timers.current.add(id);
-  }, []);
-
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach((id) => window.clearTimeout(id));
-  }, []);
+  /**
+   * The request in progress. A ref, because a second press can come before the
+   * button has been drawn as disabled.
+   */
+  const running = useRef<AbortController | null>(null);
 
   const add = useCallback((message: NewMessage) => {
     const id = ++counter.current;
-    setMessages((current) => [...current, { ...message, id } as GuideMessage]);
+    setMessages((current) => [...current, { ...message, id, at: Date.now() }]);
     return id;
   }, []);
+
+  useEffect(() => {
+    if (!GUIDE_ENABLED) return;
+    setMessages(readConversation().map((message) => ({ ...message, id: ++counter.current })));
+    return () => running.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    if (messages === UNREAD) return;
+    // Not on every word: until the answer is complete, the question is enough.
+    if (isReplying && messages[messages.length - 1]?.role === "guide") return;
+    saveConversation(messages, isReplying);
+  }, [messages, isReplying]);
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
@@ -166,15 +172,25 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     [dispatch, goTo, switchView]
   );
 
+  /** The action to run here, after leaving a line if it can't be done as asked. */
+  const settle = useCallback(
+    (asked: RunnableAction) => {
+      const { action, note } = settleAction(asked, {
+        view: getView(),
+        hasDesktop: canShowDesktop(),
+        openApps: windowState.current.openWindows.map((w) => getWindowApp(w.id)),
+      });
+      if (note) add({ role: "note", text: note });
+      return action;
+    },
+    [add]
+  );
+
   const perform = useCallback(
-    (action: RunnableAction) => {
+    (asked: RunnableAction) => {
+      const action = settle(asked);
+      if (!action) return;
       const view = getView();
-      if (
-        action.type === "close" &&
-        (view === "page" || !windowState.current.openWindows.some((w) => getWindowApp(w.id) === action.app))
-      ) {
-        return;
-      }
       if (action.type === "compare" && view === "page") {
         // The page has one column, so go to the first and offer the second.
         const first: RunnableAction = { type: "open", ...action.left };
@@ -191,71 +207,175 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       runAction(action);
       add({ role: "action", text: describeAction(action, view), action });
     },
-    [add, runAction]
+    [add, runAction, settle]
   );
 
-  // ── Replies ────────────────────────────────────────────────────────────────
+  const rerun = useCallback(
+    (asked: RunnableAction) => {
+      const action = settle(asked);
+      if (action) runAction(action);
+    },
+    [runAction, settle]
+  );
 
-  const reply = useCallback(
-    ({ text, action: rawAction }: GuideReply) => {
+  const startTour = useCallback(
+    (steps: readonly GuideStop[]) => {
+      setTour({ steps, index: 0 });
+      perform({ type: "open", ...placeOf(steps[0]) });
+    },
+    [perform]
+  );
+
+  // ── Asking ─────────────────────────────────────────────────────────────────
+
+  const finish = useCallback(
+    (failure?: GuideFailure) => {
+      running.current = null;
+      setIsReplying(false);
+      if (failure) add({ role: "failure", failure });
+    },
+    [add]
+  );
+
+  const ask = useCallback(
+    async (message: string) => {
+      const request = new AbortController();
+      running.current = request;
+      const isRunning = () => running.current === request;
       setIsReplying(true);
-      later(() => {
-        // The action runs first, so the window opens while the reply is read.
-        const action = parseGuideAction(rawAction);
-        if (action?.type === "tour") {
-          setTour({ steps: action.steps, index: 0 });
-          perform({ type: "open", ...placeOf(action.steps[0]) });
-        } else if (action) {
-          perform(action);
-        }
 
-        const words = text.split(" ");
-        if (prefersReducedMotion()) {
-          add({ role: "guide", text });
-          setIsReplying(false);
+      const { app, section } = getCurrentPlace();
+      let text = "";
+      /** What to say if a tour comes without words of its own. */
+      let firstStop = "";
+      let replyId: number | null = null;
+      const show = (reply: { text: string; links?: GuideLinkButton[] }) => {
+        if (replyId === null) {
+          replyId = add({ role: "guide", ...reply });
           return;
         }
-        const id = add({ role: "guide", text: words[0] });
-        words.slice(1).forEach((_, index) => {
-          later(() => {
-            const shown = words.slice(0, index + 2).join(" ");
-            setMessages((current) =>
-              current.map((m) => (m.id === id ? { ...m, text: shown } : m))
-            );
-            if (index === words.length - 2) setIsReplying(false);
-          }, (index + 1) * WORD_DELAY_MS);
-        });
-        if (words.length === 1) setIsReplying(false);
-      }, REPLY_DELAY_MS);
+        const id = replyId;
+        setMessages((current) =>
+          current.map((m) => (m.id === id && m.role === "guide" ? { ...m, ...reply } : m))
+        );
+      };
+
+      try {
+        const { askGuide } = await import("./guideApi");
+        const events = askGuide(
+          {
+            message,
+            view: getView(),
+            hasDesktop: canShowDesktop(),
+            place: app && { app, ...(section && { section }) },
+          },
+          request.signal
+        );
+        for await (const event of events) {
+          if (!isRunning()) continue;
+          switch (event.type) {
+            // It runs before the text, so the window opens while the reply is read.
+            case "action":
+              if (event.action.type === "tour") {
+                startTour(event.action.steps);
+                firstStop = event.action.steps[0].say;
+              } else {
+                perform(event.action);
+              }
+              break;
+            case "text":
+              text += event.text;
+              if (text.trim()) show({ text: text.trimStart() });
+              break;
+            case "links":
+              if (text.trim()) show({ text: text.trimStart(), links: event.links });
+              break;
+            case "end":
+              if (!text.trim() && firstStop) show({ text: firstStop });
+              finish();
+              break;
+            case "failed":
+              finish(event.failure);
+          }
+        }
+      } catch {
+        // The code for asking couldn't be loaded.
+        if (isRunning()) finish(getConnectionFailure());
+      }
     },
-    [add, later, perform]
+    [add, finish, getCurrentPlace, perform, startTour]
   );
 
   const send = useCallback(
     (raw: string) => {
       const text = raw.trim();
-      if (!text || isReplying) return;
+      if (!text || running.current) return;
       setTour(null);
       add({ role: "visitor", text });
-      reply(
-        getDemoReply(text, {
-          ...getCurrentPlace(),
-          view: getView(),
-          hasDesktop: canShowDesktop(),
-        })
-      );
+
+      const written = findWritten(text);
+      if (!written) {
+        void ask(text);
+      } else if ("steps" in written) {
+        startTour(written.steps);
+        add({ role: "guide", text: written.steps[0].say });
+      } else {
+        if (written.action) perform(written.action);
+        const links = getLinkButtons(written.links);
+        add({ role: "guide", text: written.answer, ...(links.length > 0 && { links }) });
+      }
     },
-    [add, getCurrentPlace, isReplying, reply]
+    [add, ask, perform, startTour]
   );
+
+  const retry = useCallback(() => {
+    if (running.current) return;
+    const index = messages.map((m) => m.role).lastIndexOf("visitor");
+    const question = messages[index];
+    if (question?.role !== "visitor") return;
+    setTour(null);
+    setMessages(messages.slice(0, index + 1));
+    void ask(question.text);
+  }, [ask, messages]);
+
+  const stop = useCallback(() => {
+    if (!running.current) return;
+    running.current.abort();
+    finish({ reason: "stopped" });
+  }, [finish]);
+
+  const startOver = useCallback(async () => {
+    if (isStartingOver) return;
+    stop();
+    clearSpotlight();
+    setTour(null);
+    if (readToken()) {
+      // Holds back a new question, which would be deleted with the rest.
+      running.current = new AbortController();
+      setIsStartingOver(true);
+      const isDeleted = await import("./guideApi").then(
+        ({ deleteConversation }) => deleteConversation(),
+        () => false
+      );
+      running.current = null;
+      setIsStartingOver(false);
+      if (!isDeleted) {
+        add({ role: "failure", failure: { reason: "not-deleted" } });
+        return;
+      }
+    }
+    setMessages([]);
+  }, [add, isStartingOver, stop]);
 
   const goToStop = useCallback(
     (index: number) => {
-      if (!tour || isReplying || !tour.steps[index]) return;
-      const stop = tour.steps[index];
+      if (!tour || running.current || !tour.steps[index]) return;
+      const next = tour.steps[index];
       setTour({ ...tour, index });
-      reply({ text: stop.say, action: { type: "open", ...placeOf(stop) } });
+      perform({ type: "open", ...placeOf(next) });
+      add({ role: "guide", text: next.say });
     },
-    [isReplying, reply, tour]
+    [add, perform, tour]
   );
 
   const stopTour = useCallback(() => {
@@ -289,40 +409,37 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     [dispatch]
   );
 
-  // ── Arriving from Glass Atlas ──────────────────────────────────────────────
-
-  useEffect(() => {
-    if (!GUIDE_ENABLED) return;
-    // Deferred so a cancelled mount (React's development double run) leaves the
-    // code in the address bar for the mount that stays.
-    const start = window.setTimeout(() => {
-      const url = new URL(window.location.href);
-      if (!url.searchParams.has("handoff")) return;
-      url.searchParams.delete("handoff");
-      window.history.replaceState(null, "", url);
-
-      setOpen(true);
-      const handoff = getDemoHandoff(getView());
-      handoff.earlier.forEach((message) => add(message));
-      add({ role: "note", text: "Continued from Glass Atlas" });
-      reply(handoff.reply);
-    }, 0);
-    return () => window.clearTimeout(start);
-  }, [add, reply, setOpen]);
-
   const value = useMemo<GuideContextValue>(
     () => ({
       isOpen,
       setOpen,
       messages,
       isReplying,
+      isStartingOver,
       send,
-      rerun: runAction,
+      retry,
+      stop,
+      startOver,
+      rerun,
       tour,
       goToStop,
       stopTour,
     }),
-    [isOpen, setOpen, messages, isReplying, send, runAction, tour, goToStop, stopTour]
+    [
+      isOpen,
+      setOpen,
+      messages,
+      isReplying,
+      isStartingOver,
+      send,
+      retry,
+      stop,
+      startOver,
+      rerun,
+      tour,
+      goToStop,
+      stopTour,
+    ]
   );
 
   return <GuideContext.Provider value={value}>{children}</GuideContext.Provider>;

@@ -79,7 +79,10 @@ export function WindowManagerProvider({ children }: WindowManagerProviderProps) 
     lastFocusedRoute.current = focusedRoute;
     if (view !== "desktop" || !focusedRoute) return;
     if (focusedRoute === window.location.pathname) return;
-    router.push(focusedRoute, { scroll: false });
+    // The router fetches the route, for its title. Without a connection it would
+    // leave the site for the browser's error page, so then only the address changes.
+    if (navigator.onLine === false) window.history.pushState(null, "", focusedRoute);
+    else router.push(focusedRoute, { scroll: false });
   }, [focusedRoute, view, router]);
 
   return (

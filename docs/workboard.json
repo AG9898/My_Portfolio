@@ -2304,7 +2304,7 @@
       "id": "V3_002",
       "title": "Connect the guide to Glass Atlas",
       "description": "The contract is docs/GUIDE_API.md in the Glass Atlas repository, branch feature/portfolio-guide (local: /home/ag9898/projects/Glass-Atlas/.claude/worktrees/redesign-stage-one/docs/GUIDE_API.md). Replace the scripted replies with the real API. The Glass Atlas side is on that same branch and can be run locally. Suggested questions and tours answer from the written answers without a request, and everything else streams from the API. Build the link action as a button. Delete demoAnswers.ts and NEXT_PUBLIC_GUIDE_DEMO.",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "group_id": "V3_GUIDE",
       "depends_on": [

@@ -227,3 +227,24 @@ phone and the text, which was built first and hid one behind the other.
 
 **Affects:** [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`ENV_VARS.md`](ENV_VARS.md),
 [`TESTING.md`](TESTING.md)
+
+### RESOLVED-11 — The Tab Keeps The Guide's Conversation
+
+**Resolved:** 2026-12-24.
+
+**Decision:** The pane shows its own copy of the conversation, kept in the tab's session storage for
+at most 24 hours. It doesn't read the conversation back from Glass Atlas.
+
+- Written answers are never sent to Glass Atlas. A follow-up to one is sent as an ordinary question,
+  with the app and section that the written answer opened.
+- Starting over deletes the conversation on Glass Atlas first, then here.
+
+**Why:** Glass Atlas has only the questions it answered. Reading it back would lose the written
+answers and the tour on a reload, and there is no way to tell where they belonged. The tab's copy
+also shows at once, without a request.
+
+**Alternatives rejected:** Sending written answers to Glass Atlas, which would cost a message or need
+another request in the contract; merging the two lists after a reload; and `localStorage`, which would
+leave a conversation on a shared computer.
+
+**Affects:** [`ARCHITECTURE.md`](ARCHITECTURE.md), [`TESTING.md`](TESTING.md)

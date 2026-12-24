@@ -30,7 +30,7 @@ There is no end-to-end test framework yet.
 
 ## What Is Covered
 
-- `npm run test` checks the guide's action validation and its published content file.
+- `npm run test` checks the guide: its actions, what it reads from the API, its text and links, the saved conversation, and its published content file.
 - `npm run lint` checks ESLint and Next.js lint rules. In a git worktree inside the main checkout it can stop on a plugin conflict between the two `.eslintrc.json` files. Use `ESLINT_USE_FLAT_CONFIG=false npx eslint --no-eslintrc -c .eslintrc.json --resolve-plugins-relative-to . --ext .ts,.tsx,.mts src` there.
 - `npm run build` checks TypeScript integration, route compilation, production bundling, and static build errors.
 
@@ -75,6 +75,9 @@ Run manually when the desktop shell startup overlay changes:
 | File | What it checks |
 |---|---|
 | `src/app/components/Guide/guideActions.test.ts` | `parseGuideAction` for each action, unknown ids, missing fields, limits, and names such as `__proto__` |
+| `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, stopping, the token with and without storage, and the order of requests |
+| `src/app/components/Guide/GuideText.test.tsx` | Markdown in replies, HTML shown as text, unfinished marks, and which addresses may be linked |
+| `src/app/components/Guide/guideConversation.test.ts` | Saving and restoring, expiry, finding written answers, `settleAction`, and the words for the daily limit |
 | `src/app/components/Guide/guideContent.test.tsx` | `/guide-content.json`: every registry entry is in it, its text is on the page it names, links are on a page, answers and tours use real places and figures, nothing private gets through, and its size |
 
 The content test renders each window page to HTML at each section and looks for every statement in the file. Text a visitor reaches by using a control isn't in that HTML, so it is listed in `BEHIND_CONTROLS`, taken from the same data. Add to that list only for such text.
@@ -83,8 +86,17 @@ The content test renders each window page to HTML at each section and looks for 
 
 ## Guide Checklist
 
+Needs `NEXT_PUBLIC_GUIDE_API_URL` at build time, pointing at Glass Atlas running with `NODE_ENV=development`, or at a stand-in that follows `docs/GUIDE_API.md` there.
+
 Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 
+- [ ] Without the variable there is no button and no request. With it, nothing is requested until a question that has no written answer.
+- [ ] The window opens before the text arrives, and once. The text appears as it arrives, and scrolling up while it does is left alone.
+- [ ] Stop ends an answer and leaves a draft alone. Pressing Enter twice, or double-clicking Send, asks once.
+- [ ] The daily limit, no connection, an answer cut off and a broken service each say what happened. The question stays, and a suggested question and the tour still work, also offline.
+- [ ] A reload keeps the conversation without a request. Starting over clears it here and on Glass Atlas.
+- [ ] HTML in a reply shows as text, and a link to an unlisted address is only words.
+- [ ] Focus stays in the pane after a suggestion, Stop, Try again, Start over and the end of a tour.
 - [ ] Every app and section in the registry opens from a typed request, at the right section.
 - [ ] A window opened by the guide does not sit under the pane.
 - [ ] "What is this built with?" answers for the focused window.
