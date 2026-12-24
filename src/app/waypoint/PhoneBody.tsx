@@ -28,14 +28,18 @@ export default function PhoneBody({
   children,
 }: {
   screenRef?: Ref<HTMLSpanElement>;
-  /** Sets the width. The height follows. */
+  /**
+   * Sets the width. The height follows. Give it a shadow with `shadow-*`: a
+   * `drop-shadow` filter off screen makes WebKit paint a box in the page's top
+   * left corner.
+   */
   className?: string;
   children: ReactNode;
 }) {
   return (
     // Spans, so a button can hold it.
     <span
-      className={`relative block shrink-0 ${className}`}
+      className={`relative block shrink-0 rounded-[15.2%/7.3%] ${className}`}
       style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
     >
       <svg

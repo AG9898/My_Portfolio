@@ -74,7 +74,7 @@ export default function Waypoint() {
                   onClick={(event) => openPhone(event.currentTarget)}
                   className="group mx-auto block w-[200px] shrink-0 self-start rounded-[28px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-paper win-md:mx-0"
                 >
-                  <PhoneBody className="w-full drop-shadow-[0_10px_16px_rgba(0,0,0,0.25)]">
+                  <PhoneBody className="w-full shadow-[0_10px_32px_rgba(0,0,0,0.25)]">
                     <Image
                       src={getStillSrc("today", "daylight")}
                       alt={WAYPOINT_SCREENS[0].alt}

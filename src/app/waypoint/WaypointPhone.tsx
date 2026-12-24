@@ -251,7 +251,7 @@ export default function WaypointPhone({
           )}
           <PhoneBody
             screenRef={screenRef}
-            className="w-full drop-shadow-[0_14px_22px_rgba(0,0,0,0.28)]"
+            className="w-full shadow-[0_14px_44px_rgba(0,0,0,0.28)]"
           >
             {hasFrame && (
               <iframe
