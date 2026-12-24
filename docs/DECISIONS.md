@@ -158,7 +158,11 @@ tours, which take control away from the visitor.
 **Decision:** The guide calls Glass Atlas's chat API from the browser. The portfolio publishes one
 content file describing its apps, sections, and facts, which Glass Atlas reads at most once a day.
 Conversations move between the sites through a one-time code in the link, valid for a few minutes,
-which copies the conversation rather than sharing it.
+which copies the conversation rather than sharing it. The exact requests, stream and content file are in
+`docs/GUIDE_API.md` in the Glass Atlas repository.
+
+Suggested questions and tours have answers written in advance in the content file. They show at once,
+work when the chat service is down, and don't use up the free model's daily requests.
 
 **Why:** One chat backend, one message limit, and one place that holds a model key. Browsers block
 or restrict cookies shared between two unrelated domains, Safari most strictly, so a code in the link

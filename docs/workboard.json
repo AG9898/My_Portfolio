@@ -1,7 +1,7 @@
 {
   "$schema": "./workboard.schema.json",
   "schema_version": "1.0.0",
-  "last_updated": "2026-07-29",
+  "last_updated": "2026-12-24",
   "tasks": [
     {
       "id": "V1_001",
@@ -2261,6 +2261,155 @@
         "npm run lint",
         "npm run build",
         "git diff --check"
+      ]
+    },
+    {
+      "id": "V3_001",
+      "title": "Publish the guide's content file",
+      "description": "The contract is docs/GUIDE_API.md in the Glass Atlas repository, branch feature/portfolio-guide (local: /home/ag9898/projects/Glass-Atlas/.claude/worktrees/redesign-stage-one/docs/GUIDE_API.md). Serve /guide-content.json as a static file built from the data the pages already use, resume.json and guideRegistry.ts, so it can't drift from them. Give each section its text in plain sentences. Add the link list for the link action, and move the useful scripted answers and the tour from demoAnswers.ts into typed data as suggested questions with written answers, corrected against the current pages. There is no test runner yet: add Vitest as a development dependency for plain logic, with an npm test script that runs once.",
+      "status": "todo",
+      "priority": "high",
+      "group_id": "V3_GUIDE",
+      "depends_on": [],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "/guide-content.json is generated at build time, served as JSON with sensible caching, and holds every app and section in the registry with text that matches its page",
+        "The build or a test fails if the phone number, any phone-like number, a dollar amount outside Waypoint's made-up trip, a private address or an unpublished link would be in it",
+        "Every app, section, spot and link used by a suggested answer or a tour exists in the registry, checked by a test",
+        "Links are an explicit list of addresses already shown publicly on the site",
+        "The file is small enough to send to a small model in part: its size is reported, and nothing is repeated in it",
+        "parseGuideAction has tests for each action, unknown ids, missing fields and prototype names such as __proto__"
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/TESTING.md",
+        "docs/PRD.md"
+      ],
+      "files": [
+        "src/app/guide-content.json/route.ts",
+        "src/app/components/Guide/guideRegistry.ts",
+        "src/app/components/Guide/guideActions.ts",
+        "src/app/components/Guide/demoAnswers.ts",
+        "src/data/resume.json",
+        "package.json"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
+      ]
+    },
+    {
+      "id": "V3_002",
+      "title": "Connect the guide to Glass Atlas",
+      "description": "The contract is docs/GUIDE_API.md in the Glass Atlas repository, branch feature/portfolio-guide (local: /home/ag9898/projects/Glass-Atlas/.claude/worktrees/redesign-stage-one/docs/GUIDE_API.md). Replace the scripted replies with the real API. The Glass Atlas side is on that same branch and can be run locally. Suggested questions and tours answer from the written answers without a request, and everything else streams from the API. Build the link action as a button. Delete demoAnswers.ts and NEXT_PUBLIC_GUIDE_DEMO.",
+      "status": "todo",
+      "priority": "high",
+      "group_id": "V3_GUIDE",
+      "depends_on": [
+        "V3_001"
+      ],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "The guide shows only when NEXT_PUBLIC_GUIDE_API_URL is set, and without it the site makes no request and is unchanged",
+        "Answers appear as they arrive, the action runs once as soon as it is received, and every action passes parseGuideAction first",
+        "Each message sends the view, whether a desktop is possible, and the focused app and section",
+        "The conversation survives a reload and a switch of view, can be started over, and is not sent to any other address; the pane says plainly that answers are written by AI and kept for 24 hours",
+        "An answer can be stopped, and a new question can't be sent twice",
+        "The daily limit, no connection, a cut-off answer and an unavailable service each say what happened in plain words, keep the visitor's question, and leave suggested questions and tours working",
+        "Text from the API is shown as text; simple formatting such as bold and lists is handled without injecting HTML; links open in a new tab and only from the list or glassatlas.dev",
+        "Tests cover the stream reader with split events, an error event and an unknown event"
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/ENV_VARS.md",
+        "docs/TESTING.md",
+        "docs/styling.md"
+      ],
+      "files": [
+        "src/app/components/Guide/GuideProvider.tsx",
+        "src/app/components/Guide/GuidePane.tsx",
+        "src/app/components/Guide/guideApi.ts",
+        "src/app/components/Guide/demoAnswers.ts"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
+      ]
+    },
+    {
+      "id": "V3_003",
+      "title": "Continue a conversation that started on Glass Atlas",
+      "description": "The contract is docs/GUIDE_API.md in the Glass Atlas repository, branch feature/portfolio-guide (local: /home/ag9898/projects/Glass-Atlas/.claude/worktrees/redesign-stage-one/docs/GUIDE_API.md). Replace the scripted handoff with the real exchange. A visitor arrives at /<route>?handoff=<code>, sees that project with the pane open and their conversation in it, and carries on. No model request is made on arrival.",
+      "status": "todo",
+      "priority": "high",
+      "group_id": "V3_GUIDE",
+      "depends_on": [
+        "V3_002"
+      ],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "The boot sequence is skipped, the right window or page section opens clear of the pane, and earlier messages show with 'Continued from Glass Atlas'",
+        "The code leaves the address bar before anything else can read it, never reaches analytics, a referrer or a log, and is exchanged once even in development's double run",
+        "A used or expired code, or no connection, opens the project with an ordinary guide and no error that blocks anything",
+        "A visitor who already has a guide conversation on the portfolio doesn't lose it silently: decide how the two combine, and write the decision down",
+        "Works on the desktop, the page and a phone, on first visit and with reduced motion, and in Playwright's WebKit as a stand-in for Safari if it can be installed; say so if it can't"
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/DECISIONS.md",
+        "docs/TESTING.md"
+      ],
+      "files": [
+        "src/app/components/Guide/GuideProvider.tsx",
+        "src/app/components/Guide/guideApi.ts"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
+      ]
+    },
+    {
+      "id": "V3_004",
+      "title": "Check the finished guide on both sites together",
+      "description": "Run both built sites locally and walk through the whole thing as a visitor: ask on Glass Atlas, press the link, carry on here, open, compare, switch views, take the tour, start over. Work through the Guide Checklist in docs/TESTING.md at every width and theme it names. Fix what is wrong here; report anything wrong in Glass Atlas with steps to repeat it. Write docs/guide-release.md with the exact release order, settings and way back.",
+      "status": "todo",
+      "priority": "high",
+      "group_id": "V3_GUIDE",
+      "depends_on": [
+        "V3_003"
+      ],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "Every line of the Guide Checklist passes or is listed as not checked, with the reason",
+        "With the API blocked, slow, returning rubbish or over the limit, every other part of the site still works",
+        "Keyboard-only and screen-reader names work through the whole flow, focus is never lost, and an automated accessibility check finds nothing serious in the pane",
+        "The page's first load is no more than about 10 KB heavier than on main, and nothing contacts Glass Atlas until the pane is opened or a code is present",
+        "No scripted or prototype code or wording is left, and the docs describe the guide as built",
+        "The release notes put the content file live before Glass Atlas needs it, and turn the button on last"
+      ],
+      "docs": [
+        "docs/PRD.md",
+        "docs/ARCHITECTURE.md",
+        "docs/TESTING.md",
+        "docs/INDEX.md",
+        "docs/ENV_VARS.md"
+      ],
+      "files": [
+        "src/app/components/Guide/GuidePane.tsx",
+        "src/app/components/Guide/GuideProvider.tsx",
+        "docs/guide-release.md"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
       ]
     }
   ]
