@@ -2356,7 +2356,8 @@
         "The code leaves the address bar before anything else can read it, never reaches analytics, a referrer or a log, and is exchanged once even in development's double run",
         "A used or expired code, or no connection, opens the project with an ordinary guide and no error that blocks anything",
         "A visitor who already has a guide conversation on the portfolio doesn't lose it silently: decide how the two combine, and write the decision down",
-        "Works on the desktop, the page and a phone, on first visit and with reduced motion, and in Playwright's WebKit as a stand-in for Safari if it can be installed; say so if it can't"
+        "Works on the desktop, the page and a phone, on first visit and with reduced motion, and in Playwright's WebKit as a stand-in for Safari if it can be installed; say so if it can't",
+        "The Glass Atlas window and page section describe the chat as it is now, since the guide repeats them: 50 messages a day, conversations kept for 24 hours under an anonymous ID, and a model that is asked to point to nearby notes, not to answer, when no note covers a question"
       ],
       "docs": [
         "docs/ARCHITECTURE.md",
@@ -2365,7 +2366,8 @@
       ],
       "files": [
         "src/app/components/Guide/GuideProvider.tsx",
-        "src/app/components/Guide/guideApi.ts"
+        "src/app/components/Guide/guideApi.ts",
+        "src/app/glass-atlas/glassAtlasData.ts"
       ],
       "commands": [
         "npm run test",
