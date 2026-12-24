@@ -367,6 +367,34 @@ html[data-view="page"]:has(.guide-pane) [data-page-sheets] {
   [data-guide-lit] { animation: none; }
 }
 
+/* What was just said moves into place. Less than the space below it, so it never
+   makes the conversation longer. */
+.guide-arrives { animation: guide-arrives 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes guide-arrives {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* An answer is coming, as in Messages. Only opacity, so a busy page can't stop it. */
+.guide-dots > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-label-tertiary);
+  animation: guide-dot 1.3s ease-in-out infinite;
+}
+.guide-dots > span:nth-child(2) { animation-delay: 0.18s; }
+.guide-dots > span:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes guide-dot {
+  0%, 60%, 100% { opacity: 0.35; }
+  30% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-arrives, .guide-dots > span { animation: none; }
+}
+
 /* During window drag: reduce backdrop-filter cost for browsers that recompute it every frame */
 body.is-dragging .glass,
 body.is-dragging .glass-chrome {

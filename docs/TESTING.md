@@ -30,7 +30,7 @@ There is no end-to-end test framework yet.
 
 ## What Is Covered
 
-- `npm run test` checks the guide: its actions, what it reads from the API, its text and links, the saved conversation, and its published content file.
+- `npm run test` checks the guide: its actions, what it reads from the API, its text and links, the pace of an arriving answer, the saved conversation, and its published content file.
 - `npm run lint` checks ESLint and Next.js lint rules. In a git worktree inside the main checkout it can stop on a plugin conflict between the two `.eslintrc.json` files. Use `ESLINT_USE_FLAT_CONFIG=false npx eslint --no-eslintrc -c .eslintrc.json --resolve-plugins-relative-to . --ext .ts,.tsx,.mts src` there.
 - `npm run build` checks TypeScript integration, route compilation, production bundling, and static build errors.
 
@@ -77,7 +77,8 @@ Run manually when the desktop shell startup overlay changes:
 | `src/app/components/Guide/guideActions.test.ts` | `parseGuideAction` for each action, unknown ids, missing fields, limits, and names such as `__proto__` |
 | `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, stopping, the token with and without storage, the order of requests, and exchanging a code |
 | `src/app/components/Guide/guideHandoff.test.ts` | The inline script that takes the code out of the address, that it is given out once, and the referrer rule in `next.config.js` |
-| `src/app/components/Guide/GuideText.test.tsx` | Markdown in replies, HTML shown as text, unfinished marks, and which addresses may be linked |
+| `src/app/components/Guide/GuideText.test.tsx` | Markdown in replies, HTML shown as text, which addresses may be linked, and that a sample cut after any character shows the beginning of the finished one |
+| `src/app/components/Guide/guidePacing.test.ts` | With time passed by hand: even steps of whole words, the longest delay for uneven lumps, the end of an answer, reduced motion, a hidden tab and stopping |
 | `src/app/components/Guide/guideConversation.test.ts` | Saving and restoring, expiry, finding written answers, `settleAction`, and the words for the daily limit |
 | `src/app/components/Guide/guideContent.test.tsx` | `/guide-content.json`: every registry entry is in it, its text is on the page it names, links are on a page, answers and tours use real places and figures, nothing private gets through, and its size |
 
@@ -92,7 +93,12 @@ Needs `NEXT_PUBLIC_GUIDE_API_URL` at build time, pointing at Glass Atlas running
 Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 
 - [ ] Without the variable there is no button and no request. With it, nothing is requested until a question that has no written answer.
-- [ ] The window opens before the text arrives, and once. The text appears as it arrives, and scrolling up while it does is left alone.
+- [ ] The window opens before the text arrives, and once. Three dots show at once, and the first words take their place without a jump.
+- [ ] With a stand-in that sends 3 to 200 characters every 20 to 600 ms, the text flows in evenly. No `**`, `](`, `|--` or fence shows in any frame, and no word that shows moves. The links under a reply come after its text.
+- [ ] A small scroll up while text arrives is left alone, also a slow one on a trackpad. Back at the end, it follows again.
+- [ ] Closing and opening the pane during an answer, and a hidden tab, hold nothing back.
+- [ ] A long answer on a phone-sized page with the processor slowed four times has no frame over 50 ms.
+- [ ] Stop keeps exactly what shows, also after a reload.
 - [ ] Stop ends an answer and leaves a draft alone. Pressing Enter twice, or double-clicking Send, asks once.
 - [ ] The daily limit, no connection, an answer cut off and a broken service each say what happened. The question stays, and a suggested question and the tour still work, also offline.
 - [ ] A reload keeps the conversation without a request. Starting over clears it here and on Glass Atlas.
@@ -114,7 +120,7 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] No request except the first page's and the exchange's body has the code, in its address or its `Referer`.
 - [ ] With the API blocked, the rest of the desktop works and the pane explains itself.
 - [ ] On the page and on a phone, actions scroll to the right section and ring the right spot, and the input does not trigger zoom.
-- [ ] Reduced motion: no smooth scrolling, no pulsing spotlight.
+- [ ] Reduced motion: no smooth scrolling, no pulsing spotlight, still dots, and text as it arrives.
 
 ---
 

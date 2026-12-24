@@ -52,6 +52,9 @@ export const getConnectionFailure = (): GuideFailure => ({
   reason: navigator.onLine === false ? "offline" : "unreachable",
 });
 
+/** Some of the answer had arrived, and its last words can be missing. */
+export const endsAnswer = ({ reason }: GuideFailure) => reason === "stopped" || reason === "cut-off";
+
 /** Asking the same thing again could work. */
 export const canRetry = ({ reason }: GuideFailure) =>
   reason !== "limit" && reason !== "not-deleted";

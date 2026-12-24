@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import GuideText, { toPlainText } from "./GuideText";
+import GuideText from "./GuideText";
 import { getAllowedUrl, GUIDE_LINKS } from "./guideLinks";
+import { cutReply, readReply, toPlainText } from "./guideMarkdown";
 
 /** The markup without its classes. */
 const draw = (text: string, isWriting = false) =>
-  renderToStaticMarkup(<GuideText text={text} isWriting={isWriting} />).replace(/ class="[^"]*"/g, "");
+  renderToStaticMarkup(<GuideText reply={readReply(text, isWriting)} />).replace(/ (class|style)="[^"]*"/g, "");
 
 describe("GuideText", () => {
   it("draws paragraphs, bold, italic and code", () => {
@@ -54,13 +55,113 @@ describe("GuideText", () => {
     expect(draw("I use **Ru", true)).toBe("<div><p>I use <strong>Ru</strong></p></div>");
     expect(draw("I use **", true)).toBe("<div><p>I use </p></div>");
     expect(draw("I use `car", true)).toBe("<div><p>I use <code>car</code></p></div>");
-    expect(draw("See [BFR](https://reb", true)).toBe("<div><p>See BFR</p></div>");
+    expect(draw("2*3*4", true)).toBe("<div><p>2*3*4</p></div>");
+    expect(draw("2*3*4")).toBe("<div><p>2*3*4</p></div>");
+    expect(draw("It's *It", true)).toBe("<div><p>It&#x27;s <em>It</em></p></div>");
+    expect(draw("It's ***Bo", true)).toBe("<div><p>It&#x27;s <strong><em>Bo</em></strong></p></div>");
+    expect(draw("See [BFR](https://reb", true)).toBe("<div><p>See </p></div>");
+    expect(draw("**See [BFR](https://rebornbf.com) no", true)).toContain("<strong>See <a");
     expect(draw("I use **Ru")).toBe("<div><p>I use **Ru</p></div>");
   });
 
   it("gives the words alone for the live region", () => {
-    expect(toPlainText("**BFR** is:\n- a [game](https://rebornbf.com)\n- `free`")).toBe("BFR is:\na game\nfree");
-    expect(toPlainText("> Quoted\n\n---\n\n|a|b|\n|-|-|\n|**c**|d|")).toBe("Quoted\na, b\nc, d");
+    expect(toPlainText(readReply("**BFR** is:\n- a [game](https://rebornbf.com)\n- `free`"))).toBe("BFR is:\na game\nfree");
+    expect(toPlainText(readReply("> Quoted\n\n---\n\n|a|b|\n|-|-|\n|**c**|d|"))).toBe("Quoted\na, b\nc, d");
+  });
+});
+
+const SAMPLE = `## What I'd look at
+
+I'd start with **BFR**, then *Weather*, with \`npm run dev\`. See [how it works](/how-it-works) or **the [**rest**](/notes)**.
+A second line with ***both*** and 2 * 3 * 4, 2*3, an \\*escaped\\* star, [an array] and [1].
+
+| Project | Language |
+|:--|--:|
+| **BFR** | TypeScript |
+| Cloo | a \\| b |
+
+- one **bold
+- * two
+- three
+  goes on
+
+1. One
+12. Twelve
+
+1990 was a year. 12.5 is a number.
+> Quoted, *with care*
+> and more
+
+\`\`\`js
+const a = b * 2;
+# not a heading | or a table
+\`\`\`
+
+---
+
+The [last](https://evil.example/) words.`.replace("one **bold", "one");
+
+describe("a reply that is arriving", () => {
+  const final = readReply(SAMPLE);
+
+  it("never changes what it shows already", () => {
+    for (let length = 1; length < SAMPLE.length; length++) {
+      const { words, blocks } = readReply(SAMPLE.slice(0, length), true);
+      expect(final.words.startsWith(words), `${JSON.stringify(words.slice(-40))} after ${length}`).toBe(true);
+      // The same formatting too, apart from marks whose second half is still to come.
+      const kinds = blocks.map(({ type }) => type);
+      expect(final.blocks.slice(0, kinds.length).map(({ type }) => type)).toEqual(kinds);
+    }
+  });
+
+  it("keeps up with what has arrived", () => {
+    // What waits is at most a link, or a table's first two lines.
+    for (let length = 1; length < SAMPLE.length; length++) {
+      const now = readReply(SAMPLE.slice(0, length), true).words.length;
+      const before = readReply(SAMPLE.slice(0, Math.max(0, length - 45)), true).words.length;
+      expect(now, `after ${length}`).toBeGreaterThan(before - (length <= 45 ? 1 : 0));
+    }
+  });
+
+  it("goes on when a bracket or a star turns out to be only that", () => {
+    expect(readReply("See [1] and", true).words).toBe("See [1] and");
+    expect(readReply(`An [open ${"word ".repeat(80)}`, true).words).toContain("[open word");
+    expect(readReply("|x| is a size\nand", true).words).toBe("|x| is a size\nand");
+  });
+});
+
+describe("cutReply", () => {
+  const reply = readReply(SAMPLE);
+
+  it("shows the first characters, with their formatting", () => {
+    for (let length = 1; length <= reply.words.length; length++) {
+      const cut = cutReply(reply, length);
+      expect(cut.words).toBe(reply.words.slice(0, length));
+      // Every run is a line of its own.
+      const shown = cut.blocks.flatMap(({ runs }) => runs.map((run) => toPlainText({ blocks: [{ type: "paragraph", runs: [run] }], words: "" })));
+      expect(shown.join("\n")).toBe(cut.words);
+    }
+    expect(renderToStaticMarkup(<GuideText reply={cutReply(readReply("See [how it works](/how-it-works) now"), 7)} />)).toContain(">how</a></p>");
+  });
+
+  it("gives a table all of its columns from the first cell", () => {
+    const table = readReply("|a|b|c|\n|-|-|-|\n|d|e|f|");
+    const markup = (length: number) => renderToStaticMarkup(<GuideText reply={cutReply(table, length)} />);
+    const width = (length: number) => /width:[^"]*/.exec(markup(length))![0];
+    expect(width(1)).toBe(width(Infinity));
+    expect(markup(1).match(/<th /g)).toHaveLength(3);
+    expect(markup(1)).not.toContain(">b<");
+  });
+
+  it("shows nothing at first, and everything at the end", () => {
+    expect(cutReply(reply, 0).blocks).toEqual([]);
+    expect(cutReply(reply, Infinity)).toEqual(reply);
+  });
+
+  it("keeps the blocks that are whole, so they needn't be drawn again", () => {
+    const cut = cutReply(reply, reply.words.length - 3);
+    expect(cut.blocks.length).toBe(reply.blocks.length);
+    cut.blocks.slice(0, -1).forEach((block, i) => expect(block).toBe(reply.blocks[i]));
   });
 });
 

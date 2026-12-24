@@ -6,32 +6,28 @@
 // globals.css, because it depends on the view as well as the width.
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUp, ArrowUpRight, Minus, RotateCcw, Square } from "lucide-react";
+import { ArrowUp, Minus, RotateCcw, Square } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 import { PORTFOLIO_LOGO_DARK_SRC } from "../logoAssets";
 import { canShowDesktop, useView } from "../View/viewState";
 import { getSuggestions } from "./guideAnswers";
 import type { GuideMessage } from "./guideConversation";
-import { canRetry, describeFailure, needsSuggestions } from "./guideFailures";
-import { getLinkProps } from "./guideLinks";
+import { canRetry, describeFailure, endsAnswer, needsSuggestions } from "./guideFailures";
+import { cutReply, readReply, toPlainText } from "./guideMarkdown";
 import { GUIDE_ENABLED, useGuide } from "./GuideProvider";
-import GuideText, { toPlainText } from "./GuideText";
+import GuideReply, { useIsNew, WaitingBubble } from "./GuideReply";
+import { BUBBLE, FOCUS_RING, PILL } from "./guideStyles";
+import { useFollowEnd } from "./useFollowEnd";
 
 /** Smaller scrolls than this are a hand resting, not reading on. */
 const SCROLL_SLACK = 6;
-/** Closer to the end than this, the conversation keeps up with new text. */
-const END_SLACK = 40;
 /** Later than this after the page was asked for, someone may be reading it. */
 const SETTLING_MS = 5_000;
 
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
-
 const HEADER_BUTTON = `flex h-11 w-11 items-center max-md:-my-1 md:h-7 md:w-7 justify-center rounded-md text-label-tertiary hover:bg-[var(--color-control-hover)] ${FOCUS_RING}`;
-const BUBBLE =
-  "max-w-[88%] shrink-0 rounded-2xl px-3 py-2 text-[15px] leading-[1.45] md:text-[13px]";
-const PILL = `rounded-full border border-glass-edge text-left text-[14px] hover:bg-[var(--color-control-hover)] md:text-[12px] px-3.5 py-2.5 md:px-3 md:py-1.5 ${FOCUS_RING}`;
+
+const BUTTON_ICON = "absolute transition duration-150 motion-reduce:transition-none";
 
 function Suggestions({
   count,
@@ -49,8 +45,25 @@ function Suggestions({
   ));
 }
 
-function Message({ message, isWriting }: { message: GuideMessage; isWriting: boolean }) {
-  const { rerun } = useGuide();
+/** Memoized, so an answer that is arriving doesn't draw the ones above it again. */
+const Message = memo(function Message({
+  message,
+  rerun,
+  isWriting,
+  isCutOff,
+  isLast,
+  reduceMotion,
+  shownRef,
+}: {
+  message: GuideMessage;
+  rerun: ReturnType<typeof useGuide>["rerun"];
+  isWriting: boolean;
+  isCutOff: boolean;
+  isLast: boolean;
+  reduceMotion: boolean;
+  shownRef: MutableRefObject<number>;
+}) {
+  const isNew = useIsNew(message);
 
   switch (message.role) {
     case "note":
@@ -77,42 +90,33 @@ function Message({ message, isWriting }: { message: GuideMessage; isWriting: boo
       );
     case "visitor":
       return (
-        <p className={`${BUBBLE} self-end whitespace-pre-line rounded-br-md bg-accent-strong text-white [overflow-wrap:anywhere]`}>
+        <p className={`${BUBBLE} ${isNew ? "guide-arrives" : ""} self-end whitespace-pre-line rounded-br-md bg-accent-strong text-white [overflow-wrap:anywhere]`}>
           <span className="sr-only">You: </span>
           {message.text}
         </p>
       );
     case "guide":
       return (
-        <>
-          <div className={`${BUBBLE} self-start rounded-bl-md bg-chrome text-label-primary`}>
-            <span className="sr-only">Guide: </span>
-            <GuideText text={message.text} isWriting={isWriting} />
-          </div>
-          {message.links && (
-            <ul aria-label="Links" className="flex shrink-0 flex-wrap gap-1.5">
-              {message.links.map(({ label, url }) => (
-                <li key={url} className="max-w-full">
-                  <a {...getLinkProps(url)} className={`${PILL} flex items-center gap-1`}>
-                    <span className="truncate">{label}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+        <GuideReply {...{ message, isWriting, isCutOff, isLast, reduceMotion, shownRef }} />
       );
   }
+});
+
+/** Whether the reply at `index` ended before its end. */
+function isCutOff(messages: GuideMessage[], index: number): boolean {
+  const next = messages[index + 1];
+  return next?.role === "failure" && endsAnswer(next.failure);
 }
 
 /** What to read out once a reply is complete: all that came after the question. */
 function getAnnouncement(messages: GuideMessage[]): string {
   return messages
     .slice(messages.map(({ role }) => role).lastIndexOf("visitor") + 1)
-    .map((message) => {
+    .map((message, index, latest) => {
       if (message.role === "failure") return describeFailure(message.failure);
-      return message.role === "guide" ? toPlainText(message.text) : message.text;
+      if (message.role !== "guide") return message.text;
+      const reply = readReply(message.text, isCutOff(latest, index));
+      return toPlainText(cutReply(reply, message.stoppedAt ?? Infinity));
     })
     .join("\n");
 }
@@ -159,6 +163,7 @@ export default function GuidePane() {
     retry,
     stop,
     startOver,
+    rerun,
     tour,
     goToStop,
     stopTour,
@@ -172,21 +177,20 @@ export default function GuidePane() {
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef(false);
-  /** The conversation's height, and how much of it showed, when it last changed. */
-  const seen = useRef({ height: 0, shown: 0 });
+  /** How much of the reply that is arriving shows. */
+  const shownRef = useRef(0);
 
   const last = messages[messages.length - 1];
+  /** Nothing has been asked. There can be a line about a conversation that didn't come along. */
+  const isUnused = messages.every(({ role }) => role === "note");
 
+  // The introduction is read from its beginning.
+  const goToEnd = useFollowEnd(logRef, { isOn: isOpen && !isUnused, reduceMotion });
+
+  // Someone who asks wants to see the answer, wherever they were reading.
   useEffect(() => {
-    const log = logRef.current;
-    if (!log || !last) return;
-    // Someone who has scrolled up is reading, so leave them there. The pane can
-    // also have changed size since, with a switch of view.
-    const end = seen.current.height - Math.max(seen.current.shown, log.clientHeight);
-    const wasAtEnd = log.scrollTop >= end - END_SLACK;
-    seen.current = { height: log.scrollHeight, shown: log.clientHeight };
-    if (wasAtEnd || last.role === "visitor") log.scrollTo({ top: log.scrollHeight });
-  }, [last, isReplying, isOpen]);
+    if (last?.role === "visitor") goToEnd();
+  }, [last, goToEnd]);
 
   useEffect(() => {
     if (!isOpen && returnFocus.current) {
@@ -220,7 +224,6 @@ export default function GuidePane() {
   }
 
   function handleOpen() {
-    seen.current = { height: 0, shown: 0 };
     setOpen(true);
     window.requestAnimationFrame(focusPane);
   }
@@ -231,8 +234,6 @@ export default function GuidePane() {
   }
 
   const isBusy = isReplying || isStartingOver || isContinuing;
-  /** Nothing has been asked. There can be a line about a conversation that didn't come along. */
-  const isUnused = messages.every(({ role }) => role === "note");
   const canSend = !isBusy && draft.trim() !== "";
 
   function handleSubmit(event: FormEvent) {
@@ -319,60 +320,68 @@ export default function GuidePane() {
               ref={logRef}
               tabIndex={0}
               aria-label="Conversation"
-              className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
+              className="relative min-h-0 flex-1 overflow-y-auto"
             >
-              {isUnused && !isContinuing && (
-                <>
-                  <p className={`${BUBBLE} self-start rounded-bl-md bg-chrome`}>
-                    Ask me about anything here and I&apos;ll{" "}
-                    {view === "page" ? "take you to it" : "open it for you"}. AI writes the answers.
-                    Glass Atlas, my blog, keeps our messages for 24 hours.
+              <div className="flex min-h-full flex-col gap-2 p-3">
+                {isUnused && !isContinuing && (
+                  <>
+                    <p className={`${BUBBLE} self-start rounded-bl-md bg-chrome`}>
+                      Ask me about anything here and I&apos;ll{" "}
+                      {view === "page" ? "take you to it" : "open it for you"}. AI writes the answers.
+                      Glass Atlas, my blog, keeps our messages for 24 hours.
+                    </p>
+                    <div className="mt-auto flex shrink-0 flex-col items-start gap-1.5 pt-2">
+                      <Suggestions count={4} onAsk={handleSuggestion} />
+                    </div>
+                  </>
+                )}
+                {messages.map((message, index) => (
+                  <Message
+                    key={message.id}
+                    message={message}
+                    rerun={rerun}
+                    isWriting={isReplying && message === last}
+                    isCutOff={isCutOff(messages, index)}
+                    isLast={message === last}
+                    reduceMotion={reduceMotion}
+                    shownRef={shownRef}
+                  />
+                ))}
+                {isReplying && last?.role !== "guide" && <WaitingBubble />}
+                {isContinuing && (
+                  <p className="shrink-0 self-start px-3 text-[14px] text-label-tertiary md:text-[12px]">
+                    Getting your conversation from Glass Atlas…
                   </p>
-                  <div className="mt-auto flex shrink-0 flex-col items-start gap-1.5 pt-2">
-                    <Suggestions count={4} onAsk={handleSuggestion} />
+                )}
+                {last?.role === "failure" && !isBusy && (
+                  <div className="flex shrink-0 flex-col items-start gap-1.5 px-3">
+                    {canRetry(last.failure) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          focusPane();
+                          retry();
+                        }}
+                        className={`${PILL} font-medium`}
+                      >
+                        Try again
+                      </button>
+                    )}
+                    {needsSuggestions(last.failure) && (
+                      <>
+                        <p className="pt-1 text-[14px] text-label-tertiary md:text-[12px]">
+                          These have answers ready:
+                        </p>
+                        <Suggestions
+                          count={3}
+                          asked={messages.flatMap((m) => (m.role === "visitor" ? [m.text] : []))}
+                          onAsk={handleSuggestion}
+                        />
+                      </>
+                    )}
                   </div>
-                </>
-              )}
-              {messages.map((message) => (
-                <Message
-                  key={message.id}
-                  message={message}
-                  isWriting={isReplying && message === last}
-                />
-              ))}
-              {(isContinuing || (isReplying && last?.role !== "guide")) && (
-                <p className="shrink-0 self-start px-3 text-[14px] text-label-tertiary md:text-[12px]">
-                  {isContinuing ? "Getting your conversation from Glass Atlas…" : "Thinking…"}
-                </p>
-              )}
-              {last?.role === "failure" && !isBusy && (
-                <div className="flex shrink-0 flex-col items-start gap-1.5 px-3">
-                  {canRetry(last.failure) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        focusPane();
-                        retry();
-                      }}
-                      className={`${PILL} font-medium`}
-                    >
-                      Try again
-                    </button>
-                  )}
-                  {needsSuggestions(last.failure) && (
-                    <>
-                      <p className="pt-1 text-[14px] text-label-tertiary md:text-[12px]">
-                        These have answers ready:
-                      </p>
-                      <Suggestions
-                        count={3}
-                        asked={messages.flatMap((m) => (m.role === "visitor" ? [m.text] : []))}
-                        onAsk={handleSuggestion}
-                      />
-                    </>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
             <p className="sr-only" aria-live="polite">
               {/* The visitor has read a conversation that came along, so only say that it did. */}
@@ -442,15 +451,13 @@ export default function GuidePane() {
                   // Stopping turns this back into a submit button, which would submit.
                   event.preventDefault();
                   // The second press of a double click on Send is not a wish to stop.
-                  if (event.detail < 2) stop();
+                  if (event.detail < 2) stop(shownRef.current);
                 }}
-                className={`flex h-11 w-11 shrink-0 md:h-9 md:w-9 items-center justify-center rounded-full bg-accent-strong text-white aria-disabled:opacity-40 ${FOCUS_RING}`}
+                className={`relative flex h-11 w-11 shrink-0 md:h-9 md:w-9 items-center justify-center rounded-full bg-accent-strong text-white transition-opacity duration-150 motion-reduce:transition-none aria-disabled:opacity-40 ${FOCUS_RING}`}
               >
-                {isReplying ? (
-                  <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-                ) : (
-                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                )}
+                {/* Both are there, one over the other, so one can turn into the other. */}
+                <Square className={`${BUTTON_ICON} h-3 w-3 fill-current ${isReplying ? "" : "scale-50 opacity-0"}`} aria-hidden="true" />
+                <ArrowUp className={`${BUTTON_ICON} h-4 w-4 ${isReplying ? "scale-50 opacity-0" : ""}`} aria-hidden="true" />
               </button>
             </form>
           </motion.section>

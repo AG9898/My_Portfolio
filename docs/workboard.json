@@ -2418,7 +2418,7 @@
       "id": "V3_005",
       "title": "Make the guide feel like a live conversation",
       "description": "Answers arrive in lumps and are shown in lumps. Smooth them, and polish waiting, sending and stopping, in the way Messages on a Mac does it.",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "group_id": "V3_GUIDE",
       "depends_on": [

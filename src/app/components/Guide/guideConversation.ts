@@ -10,8 +10,11 @@ import { parseGuideLinks, type GuideLinkButton } from "./guideLinks";
 
 type MessageContent =
   | { role: "visitor"; text: string }
-  /** `text` is Markdown. */
-  | { role: "guide"; text: string; links?: GuideLinkButton[] }
+  /**
+   * `text` is Markdown. Stopped by the visitor, it shows only the first `stoppedAt`
+   * characters of its words, which is what they had seen.
+   */
+  | { role: "guide"; text: string; links?: GuideLinkButton[]; stoppedAt?: number }
   | { role: "action"; text: string; action: RunnableAction }
   | { role: "note"; text: string }
   | { role: "failure"; failure: GuideFailure };
@@ -123,7 +126,13 @@ function parseMessage(value: unknown): SavedMessage | null {
       return { role, text, at };
     case "guide": {
       const links = parseGuideLinks(rest.links);
-      return { role, text, at, ...(links.length > 0 && { links }) };
+      return {
+        role,
+        text,
+        at,
+        ...(links.length > 0 && { links }),
+        ...(typeof rest.stoppedAt === "number" && { stoppedAt: rest.stoppedAt }),
+      };
     }
     case "action": {
       const action = parseGuideAction(rest.action);

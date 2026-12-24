@@ -286,7 +286,10 @@ An assistant that answers for Aden and operates the desktop. It is shown only wh
 | File in `src/app/components/Guide/` | What it holds |
 |---|---|
 | `GuideProvider.tsx` | The conversation, running actions, tours |
-| `GuidePane.tsx`, `GuideText.tsx` | The interface, and the simple Markdown in replies |
+| `GuidePane.tsx`, `GuideReply.tsx`, `GuideText.tsx`, `guideStyles.ts` | The interface: the pane, a reply with its waiting dots, and drawing its text |
+| `guideMarkdown.ts` | Reading the simple Markdown in replies, also half-written, and cutting it to what shows |
+| `guidePacing.ts` | How much of an arriving answer to show, frame by frame. No React and no imports, so Glass Atlas can use the same file |
+| `useFollowEnd.ts` | Keeping the end of the conversation in view |
 | `guideApi.ts` | Asking, reading the stream, deleting, exchanging a code. Loaded with `import()` the first time it is needed |
 | `guideConversation.ts` | Message types, and the token and conversation in session storage |
 | `guideHandoff.ts` | Takes a code from Glass Atlas out of the address, and hands it over once |
@@ -329,6 +332,13 @@ runAction() ──► windowReducer (open / resize / close) ──► section re
 - **Placement.** Windows opened by the guide are placed in the free area beside the pane. A window the visitor has already arranged is only moved if the pane would cover it.
 - **Context.** Each message carries the view, whether a desktop is possible, and the focused app and section, so "what is this built with?" needs no project name. Glass Atlas knows only the questions it answered itself. A follow-up to a written answer is sent as it is, and the place that answer opened says what it is about.
 - **Timing.** Actions are sent as soon as they are known, before the reply text finishes, so the window opens while the answer is being read. Glass Atlas saves an answer just after its end, so the next request waits for the stream to close.
+- **Live text.** Answers arrive in lumps and are shown as an even flow of whole words.
+  - The first word shows at once. After that, `createPacer()` goes at the slowest speed that still shows every lump within 400 ms of its arrival, and the rest within 250 ms once the answer is complete. Half a word waits 250 ms at most.
+  - Nothing is held back with reduced motion, in a hidden tab, or after a failure. Written answers and saved messages never go through it.
+  - Only what shows is paced. The message, the saved copy and the live region have the whole text. After Stop, `stoppedAt` marks how many characters had been seen, and only those show from then on.
+  - `readReply(text, true)` reads an unfinished answer. Bold, italic and code go on to the end of what there is. A link, a table's heading and a line that is only marks wait until it is clear what they are. What shows is always the beginning of what will show, so nothing moves. Table columns have a set width for the same reason.
+  - While an answer arrives, a frame draws its last block again and nothing else.
+- **Following.** The conversation glides to its end as it grows. Any scroll up stops that, and coming back to the end resumes it. Asking something goes to the end.
 - **Links.** Only addresses in `guideLinks.ts` or on `https://glassatlas.dev` become links, in the buttons and in the text. Anything else keeps its words. They open in a new tab, and an email address opens the mail app.
 - **Conversation.** What the pane shows is kept in the tab's session storage with the token, so it survives a reload without a request. A message is dropped after 24 hours, as on Glass Atlas. Starting over deletes it there first, and if that fails nothing is cleared and the pane says so. With storage blocked, everything works until the page is left. A tour's Back and Next don't survive a reload.
 - **Handoff.** `/<route>#handoff=<code>` opens that route with the pane open and the visitor's conversation from Glass Atlas in it. There is no boot sequence and no model request. `/<route>?handoff=<code>` works the same, but see below.

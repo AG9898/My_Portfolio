@@ -66,8 +66,8 @@ interface GuideContextValue {
   send: (text: string) => void;
   /** Asks the last question again. */
   retry: () => void;
-  /** Ends the answer that is arriving. */
-  stop: () => void;
+  /** Ends the answer that is arriving, after the characters that show already. */
+  stop: (shown: number) => void;
   startOver: () => void;
   rerun: (action: RunnableAction) => void;
   tour: { steps: readonly GuideStop[]; index: number } | null;
@@ -348,15 +348,25 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     void ask(question.text);
   }, [ask, messages]);
 
-  const stop = useCallback(() => {
-    if (!running.current) return;
-    running.current.abort();
-    finish({ reason: "stopped" });
-  }, [finish]);
+  const stop = useCallback(
+    (shown: number) => {
+      if (!running.current) return;
+      running.current.abort();
+      setMessages((current) => {
+        const reply = current[current.length - 1];
+        if (reply?.role !== "guide") return current;
+        const { id, at, role, text } = reply;
+        const kept: GuideMessage[] = shown > 0 ? [{ id, at, role, text, stoppedAt: Math.min(shown, text.length) }] : [];
+        return [...current.slice(0, -1), ...kept];
+      });
+      finish({ reason: "stopped" });
+    },
+    [finish]
+  );
 
   const startOver = useCallback(async () => {
     if (isStartingOver || isContinuing) return;
-    stop();
+    stop(0);
     clearSpotlight();
     setTour(null);
     if (readToken()) {

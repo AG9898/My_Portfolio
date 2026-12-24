@@ -39,6 +39,7 @@ const MESSAGES: GuideMessage[] = [
   },
   { id: 4, at: NOW - HOUR, role: "note", text: "BFR isn't open" },
   { id: 5, at: NOW - HOUR, role: "failure", failure: { reason: "limit", limit: 50 } },
+  { id: 6, at: NOW - HOUR, role: "guide", text: "Stopped **half way** through", stoppedAt: 12 },
 ];
 
 describe("a conversation from Glass Atlas", () => {
@@ -100,7 +101,7 @@ describe("the saved conversation", () => {
       { role: "admin", text: "x", at },
       { role: "action", text: "Opened Techy", action: { type: "open", app: "techy" }, at },
       { role: "failure", failure: { reason: "__proto__" }, at },
-      { role: "guide", text: "Hi", links: [{ label: "x", url: "https://evil.example" }], at },
+      { role: "guide", text: "Hi", links: [{ label: "x", url: "https://evil.example" }], stoppedAt: "1", at },
     ];
     items.set(KEY, JSON.stringify({ messages }));
     expect(readConversation(NOW)).toEqual([{ role: "guide", text: "Hi", at }]);
