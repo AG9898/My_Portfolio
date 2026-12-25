@@ -356,6 +356,8 @@ function AppWindow({
           flex: 1,
           overflow: "auto",
           position: "relative",
+          // Keeps layers inside an app below the title bar and its menu.
+          isolation: "isolate",
           fontSize: 14,
         }}
       >

@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APPS, type WindowId } from "../appMetadata";
+import { APPS, COMPANIONS, isCompanion, type WindowId } from "../appMetadata";
 import type { WindowGeometry } from "../WindowManager/windowReducer";
 import { overlaps, tidyWindows } from "./guidePlacement";
 
 const IDS: WindowId[] = [...APPS.map((app) => app.id), "waypoint-phone"];
 const TITLE_BAR_CONTROLS = 26;
-const sizeOf = () => ({ width: 900, height: 600 });
+const PHONE = COMPANIONS["waypoint-phone"].size;
+const sizeOf = (id: WindowId) => (isCompanion(id) ? COMPANIONS[id].size : { width: 900, height: 600 });
 
 /** Where globals.css puts the guide's pane, at the width it is asked at. */
 function getPane(width: number, height: number) {
@@ -15,9 +16,15 @@ function getPane(width: number, height: number) {
   return { left: width - 356, right: width - 16, top: bottom - paneHeight, bottom };
 }
 
-function tidy(count: number, width: number, height: number, xs: number[] = []) {
+function tidy(
+  count: number,
+  width: number,
+  height: number,
+  xs: number[] = [],
+  ids = IDS.slice(0, count)
+) {
   vi.stubGlobal("window", { innerWidth: width, innerHeight: height });
-  const windows = IDS.slice(0, count).map((id, index) => {
+  const windows = ids.map((id, index) => {
     const geometry = { x: xs[index] ?? 100 * index, y: 60, width: 900, height: 600 };
     return { id, geometry, restoreGeometry: geometry, maximized: false };
   });
@@ -86,5 +93,47 @@ describe("tidyWindows", () => {
         }
       });
     }
+  });
+
+  describe("with Waypoint's phone", () => {
+    const withPhone = (count: number, isInFront: boolean): WindowId[] =>
+      isInFront
+        ? [...IDS.slice(0, count - 1), "waypoint-phone"]
+        : ["waypoint-phone", ...IDS.slice(0, count - 1)];
+
+    for (const [width, height] of SCREENS) {
+      it.each([2, 3, 4, 5, 8])(`at ${width} by ${height} never stretches it among %i`, (count) => {
+        for (const isInFront of [true, false]) {
+          const ids = withPhone(count, isInFront);
+          const { pane, placed } = tidy(count, width, height, [], ids);
+          expect(placed.map(({ id }) => id).sort()).toEqual([...ids].sort());
+          const phone = placed.find(({ id }) => id === "waypoint-phone")!.geometry;
+          expect(phone.width).toBeLessThanOrEqual(PHONE.width);
+          expect(phone.height).toBeLessThanOrEqual(PHONE.height);
+          for (const { geometry } of placed) {
+            expect(overlaps(geometry, pane)).toBe(false);
+            expect(geometry.width).toBeGreaterThanOrEqual(320);
+            expect(geometry.height).toBeGreaterThanOrEqual(200);
+          }
+        }
+      });
+    }
+
+    it("gives one or two others the rest of the space, and stays on its side", () => {
+      for (const count of [2, 3]) {
+        for (const isOnLeft of [true, false]) {
+          const xs = [isOnLeft ? 0 : 900, 400, 420];
+          const { placed } = tidy(count, 1440, 900, xs, withPhone(count, false));
+          const [phone, ...others] = placed;
+          expect(phone.id).toBe("waypoint-phone");
+          expect(phone.geometry).toMatchObject({ y: 44, ...PHONE });
+          for (const { geometry } of others) {
+            expect(geometry.width).toBe(604);
+            expect(overlaps(geometry, asRect(phone.geometry))).toBe(false);
+            expect(geometry.x < phone.geometry.x).toBe(!isOnLeft);
+          }
+        }
+      }
+    });
   });
 });

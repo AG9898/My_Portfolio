@@ -1,7 +1,7 @@
 // ─── Guide placement ──────────────────────────────────────────────────────────
 // Works out where windows can go so the guide's own pane never covers them.
 
-import type { AppSize, WindowId } from "../appMetadata";
+import { isCompanion, type AppSize, type WindowId } from "../appMetadata";
 import type { WindowEntry, WindowGeometry } from "../WindowManager/windowReducer";
 import { DOCK_HEIGHT, MENU_BAR_HEIGHT } from "../WindowManager/windowGeometry";
 
@@ -99,8 +99,9 @@ type TidyWindow = Pick<WindowEntry, "id" | "geometry" | "restoreGeometry" | "max
 /**
  * A place for each window, clear of the pane: two side by side, three or four in
  * halves and quarters with the front one first, as a Mac tiles them. More, or a
- * small screen, and they overlap with every title bar showing. `windows` go from
- * back to front.
+ * small screen, and they overlap with every title bar showing. A companion is
+ * made for its own size, so it never gets bigger, and one or two others share
+ * what it leaves. `windows` go from back to front.
  */
 export function tidyWindows(
   windows: readonly TidyWindow[],
@@ -109,17 +110,27 @@ export function tidyWindows(
 ): { id: WindowId; geometry: WindowGeometry }[] {
   const area = getFreeArea(pane);
   const place = (ordered: readonly TidyWindow[], places: readonly WindowGeometry[]) =>
-    ordered.map(({ id }, index) => ({ id, geometry: places[index] }));
+    ordered.map(({ id }, index) => ({
+      id,
+      geometry: isCompanion(id) ? limitTo(getDefaultSize(id), places[index]) : places[index],
+    }));
 
   if (windows.length === 1) {
     return place(windows, [fitInArea(getDefaultSize(windows[0].id), area)]);
   }
+  const companion = windows.find(({ id }) => isCompanion(id));
+  if (companion && windows.length <= 3) {
+    const others = windows.filter((window) => window !== companion).reverse();
+    const isOnLeft = others.every((other) => getCentre(companion) < getCentre(other));
+    const [own, rest] = splitOff(getDefaultSize(companion.id).width, area, isOnLeft);
+    const places = others.length === 1 ? [rest] : splitInRows(rest);
+    const min = others.length === 1 ? { width: MIN_SPLIT_WIDTH, height: 0 } : MIN_QUARTER;
+    if (places[0].width >= min.width && places[0].height >= min.height) {
+      return place([companion, ...others], [own, ...places]);
+    }
+  }
   if (windows.length === 2) {
     // Each stays on the side it is on.
-    const getCentre = ({ geometry, restoreGeometry, maximized }: TidyWindow) => {
-      const { x, width } = maximized ? restoreGeometry : geometry;
-      return x + width / 2;
-    };
     return place([...windows].sort((a, b) => getCentre(a) - getCentre(b)), splitInColumns(area));
   }
 
@@ -132,6 +143,33 @@ export function tidyWindows(
     [...windows].reverse(),
     windows.length === 3 ? [left, places[1], places[3]] : places
   );
+}
+
+function getCentre({ geometry, restoreGeometry, maximized }: TidyWindow) {
+  const { x, width } = maximized ? restoreGeometry : geometry;
+  return x + width / 2;
+}
+
+function limitTo(size: AppSize, geometry: WindowGeometry): WindowGeometry {
+  return {
+    ...geometry,
+    width: Math.min(size.width, geometry.width),
+    height: Math.min(size.height, geometry.height),
+  };
+}
+
+/** A column of this width at one side of the area, and what is left of it. */
+function splitOff(
+  width: number,
+  area: WindowGeometry,
+  isOnLeft: boolean
+): [WindowGeometry, WindowGeometry] {
+  const taken = width + GAP;
+  const column = { ...area, width };
+  const rest = { ...area, width: area.width - taken };
+  return isOnLeft
+    ? [column, { ...rest, x: area.x + taken }]
+    : [{ ...column, x: area.x + rest.width + GAP }, rest];
 }
 
 /** Uses the space over the desktop icons too when half of the area would be too narrow. */

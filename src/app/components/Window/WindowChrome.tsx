@@ -143,6 +143,8 @@ export function WindowChrome({
         cursor: "move",
         userSelect: "none",
         position: "relative",
+        // The green button's menu hangs over the window's contents.
+        zIndex: 1,
       }}
       aria-label={`${title} title bar`}
     >
@@ -238,17 +240,18 @@ export function WindowChrome({
             <div
               role="menu"
               aria-label="Window snap options"
-              className="glass-chrome"
+              // Solid: a blur inside the title bar's own blur does nothing.
+              className="bg-paper-raised"
               style={{
                 position: "absolute",
                 top: 18,
                 left: 0,
                 zIndex: 9999,
-                border: "1px solid rgba(255,255,255,0.12)",
+                border: "1px solid var(--color-glass-edge)",
                 borderRadius: 8,
                 padding: "4px 0",
                 minWidth: 160,
-                boxShadow: "0 8px 32px rgba(0,0,0,0.6)",
+                boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
                 cursor: "default",
                 userSelect: "none",
               }}
@@ -294,13 +297,14 @@ export function WindowChrome({
                     padding: "6px 14px",
                     background: "none",
                     border: "none",
-                    color: disabled ? "rgba(255,255,255,0.30)" : "rgba(255,255,255,0.85)",
+                    color: "var(--color-label-primary)",
+                    opacity: disabled ? 0.35 : 1,
                     fontSize: 13,
                     cursor: disabled ? "default" : "pointer",
                     textAlign: "left",
                   }}
                   onMouseEnter={(e) => {
-                    if (!disabled) (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.10)";
+                    if (!disabled) (e.currentTarget as HTMLButtonElement).style.background = "var(--color-control-hover)";
                   }}
                   onMouseLeave={(e) => {
                     (e.currentTarget as HTMLButtonElement).style.background = "none";
