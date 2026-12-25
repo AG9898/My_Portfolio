@@ -69,10 +69,10 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
         left: pos.x,
         zIndex: 10000,
         minWidth: MENU_WIDTH,
-        border: "1px solid rgba(255,255,255,0.12)",
+        border: "1px solid var(--color-glass-edge)",
         borderRadius: 8,
         padding: "4px 0",
-        boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
+        boxShadow: "0 12px 40px rgba(0,0,0,0.4)",
         cursor: "default",
         userSelect: "none",
       }}
@@ -85,7 +85,7 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
             style={{
               height: 1,
               margin: "4px 8px",
-              background: "rgba(255,255,255,0.12)",
+              background: "var(--color-control-hover)",
             }}
           />
         ) : (
@@ -98,27 +98,7 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
               item.onSelect();
               onClose();
             }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              width: "100%",
-              padding: "6px 14px",
-              background: "none",
-              border: "none",
-              textAlign: "left",
-              color: item.disabled
-                ? "rgba(255,255,255,0.30)"
-                : "rgba(255,255,255,0.88)",
-              fontSize: 13,
-              cursor: item.disabled ? "default" : "pointer",
-            }}
-            onMouseEnter={(e) => {
-              if (!item.disabled)
-                e.currentTarget.style.background = "var(--color-accent)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "none";
-            }}
+            className="flex w-full cursor-pointer items-center px-[14px] py-1.5 text-left text-[13px] text-label-primary enabled:hover:bg-accent enabled:hover:text-white disabled:cursor-default disabled:opacity-40"
           >
             {item.label}
           </button>
