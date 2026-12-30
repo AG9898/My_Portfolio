@@ -9,6 +9,7 @@ import type { GuideMessage } from "./guideConversation";
 import { getLinkProps } from "./guideLinks";
 import { cutReply, readReply } from "./guideMarkdown";
 import { createPacer, type Pacer } from "./guidePacing";
+import { bringConversation } from "./guideReturn";
 import { BUBBLE, PILL } from "./guideStyles";
 import GuideText from "./GuideText";
 
@@ -116,7 +117,7 @@ export default function GuideReply({
         <ul aria-label="Links" className={`flex shrink-0 flex-wrap gap-1.5 ${isNew ? "guide-arrives" : ""}`}>
           {message.links.map(({ label, url }) => (
             <li key={url} className="max-w-full">
-              <a {...getLinkProps(url)} className={`${PILL} flex items-center gap-1`}>
+              <a {...getLinkProps(url)} onClick={bringConversation} className={`${PILL} flex items-center gap-1`}>
                 <span className="truncate">{label}</span>
                 <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </a>

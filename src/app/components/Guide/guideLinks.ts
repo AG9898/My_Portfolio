@@ -49,7 +49,7 @@ export interface GuideLinkButton {
   url: string;
 }
 
-const GLASS_ATLAS = new URL(GLASS_ATLAS_LINKS.site.href);
+export const GLASS_ATLAS = new URL(GLASS_ATLAS_LINKS.site.href);
 /** Pages of Glass Atlas that its own answers link to without a domain. */
 const GLASS_ATLAS_PATH = /^\/(?:notes\/[a-z0-9-]+|how-it-works)$/;
 const MAX_BUTTONS = 4;

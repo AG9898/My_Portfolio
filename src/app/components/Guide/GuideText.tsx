@@ -6,6 +6,7 @@
 import { Fragment, memo, type ReactNode } from "react";
 import { getLinkProps } from "./guideLinks";
 import type { Block, Inline, Reply } from "./guideMarkdown";
+import { bringConversation } from "./guideReturn";
 
 function draw(nodes: Inline[]): ReactNode {
   return nodes.map((node, index) => {
@@ -22,6 +23,7 @@ function draw(nodes: Inline[]): ReactNode {
           <a
             key={index}
             {...getLinkProps(node.url)}
+            onClick={bringConversation}
             className="rounded-sm underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             {draw(node.children)}

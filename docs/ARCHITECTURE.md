@@ -294,9 +294,10 @@ An assistant that answers for Aden and operates the desktop. It is shown only wh
 | `guideMarkdown.ts` | Reading the simple Markdown in replies, also half-written, and cutting it to what shows |
 | `guidePacing.ts` | How much of an arriving answer to show, frame by frame. No React and no imports, so Glass Atlas can use the same file |
 | `useFollowEnd.ts` | Keeping the end of the conversation in view |
-| `guideApi.ts` | Asking, reading the stream, deleting, exchanging a code. Loaded with `import()` the first time it is needed |
+| `guideApi.ts` | Asking, reading the stream, deleting, exchanging a code, getting one for the way back. Loaded with `import()` the first time it is needed |
 | `guideConversation.ts` | Message types, and the token and conversation in session storage |
 | `guideHandoff.ts` | Takes a code from Glass Atlas out of the address, and hands it over once |
+| `guideReturn.ts` | Takes the conversation along to Glass Atlas: a press on a link there, and a question asked in its window |
 | `guideFailures.ts` | Every way an answer can fail, and its words |
 | `guideActions.ts`, `guideRegistry.ts` | Action types and validation; apps, sections and spots |
 | `guideCommands.ts`, `useGuideCommands.ts` | What a command for the windows or the theme comes to, with its line; running it and bringing windows back |
@@ -355,14 +356,22 @@ runAction() ──► windowReducer (open / resize) ──► section request �
   - `readReply(text, true)` reads an unfinished answer. Bold, italic and code go on to the end of what there is. A link, a table's heading and a line that is only marks wait until it is clear what they are. What shows is always the beginning of what will show, so nothing moves. Table columns have a set width for the same reason.
   - While an answer arrives, a frame draws its last block again and nothing else.
 - **Following.** The conversation glides to its end as it grows. Any scroll up stops that, and coming back to the end resumes it. Asking something goes to the end.
-- **Links.** Only addresses in `guideLinks.ts` or on `https://glassatlas.dev` become links, in the buttons and in the text. Anything else keeps its words. They open in a new tab, and an email address opens the mail app.
+- **Links.** Only addresses in `guideLinks.ts` or on `https://glassatlas.dev` become links, in the buttons and in the text. Anything else keeps its words. They open in a new tab, and an email address opens the mail app. One to Glass Atlas brings the conversation along, see "To Glass Atlas".
 - **Conversation.** What the pane shows is kept in the tab's session storage with the token, so it survives a reload without a request. A message is dropped after 24 hours, as on Glass Atlas. Starting over deletes it there first, and if that fails nothing is cleared and the pane says so. With storage blocked, everything works until the page is left. A tour's Back and Next don't survive a reload.
 - **Handoff.** `/<route>#handoff=<code>` opens that route with the pane open and the visitor's conversation from Glass Atlas in it. There is no boot sequence and no model request. `/<route>?handoff=<code>` works the same, but see below.
   - The tab's earlier guide messages stay above, then "Continued from Glass Atlas", then the conversation. The next question belongs to that one (RESOLVED-12). Questions wait while the code is exchanged, 10 seconds at most.
   - A message keeps the time it was sent on Glass Atlas, so this copy expires with the original.
-  - Someone who goes back, asks more and comes again brings the earlier messages along too. `continueConversation()` drops the tab's own copy of those, so each shows once.
+  - Someone who goes back, asks more and comes again brings the earlier messages along too. `continueConversation()` moves the tab's own copy of those to their new place, so each shows once and keeps what only this tab knows, such as "Closed 4 windows".
+    - The tab has its own time for what was asked in it. So a question is the same one if it was asked at the same time, or within five minutes with the same answer.
+    - In another tab, "Asked here earlier" stands in for what a command did.
   - Focus moves to the pane, so the keyboard and a screen reader start at the conversation, unless the visitor has already pressed or clicked something or the page took longer than five seconds. Only the line about the conversation is announced, not all of it.
   - With a used or expired code, or no connection, the guide opens as usual with one line saying that the conversation couldn't be opened.
+- **To Glass Atlas.** `bringConversation()` handles a press on a link to `https://glassatlas.dev` in a reply.
+  - The new tab opens empty during the press, because a browser blocks one that opens after a wait. It is cut off from this tab (`opener`), and its copy of this tab's session storage, with the token, is cleared.
+  - Then it gets `#handoff=<code>`, or the plain address if there is no code after two seconds. A link to the front page goes to `/ask`, where the conversation is. An answer that is being saved is waited for within that time, and one that is still arriving isn't.
+  - On a phone, with a key held down, without a conversation on Glass Atlas or when the tab is blocked, the browser follows the plain link. Written answers never reach Glass Atlas, so they don't come along.
+  - Only links in a reply do this. "Open site" and the links on the pages are plain.
+- **Glass Atlas in its window** opens a question asked there in a new tab. Its frame asks this page for a code with `postMessage`, and `answerFrame()` in `LiveSite.tsx` answers, with null when there is no conversation. It checks that the message comes from that frame and from exactly `https://glassatlas.dev`, and answers only that origin. The messages are in `docs/GUIDE_API.md` there.
 - **Keeping the code secret.** It works for five minutes and only once.
   - The first script in `<head>` takes it out of the address, before the router or any other script reads it. From then on it is only in memory, until it is sent in the body of the exchange.
   - After a `#` the browser doesn't send it with the request for the page. After a `?` it is in the first request, so it is in Vercel's request log whatever the site does. For such an address, `next.config.js` sends `Referrer-Policy: origin`, so the requests for scripts and styles that start before the first script don't repeat it.

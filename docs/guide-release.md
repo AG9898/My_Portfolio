@@ -81,6 +81,18 @@ Check:
 
 If it can't wait for a build, roll back to the deployment from step 1 first, which takes seconds. Remove the variable as well. After a rollback Vercel stops publishing new pushes by itself until you promote a deployment, so do that once a build without the variable is ready.
 
+## Later: Conversations Going Back To Glass Atlas
+
+For the change that takes a conversation from the guide to Glass Atlas. Each site works with the other's older version, so there is no hurry between the two steps.
+
+1. Merge and push Glass Atlas (`feature/carry-back`). The database and Railway's settings need nothing.
+   - Check: `curl -si -X OPTIONS https://glassatlas.dev/api/guide/return -H 'Origin: https://adenguo.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization'` answers 204.
+   - From now on a question asked in the portfolio's Glass Atlas window opens in a new tab. It takes two seconds and comes without the conversation until step 2.
+2. Merge and push the portfolio (`feature/carry-back`).
+   - Check: say "open Glass Atlas" in the guide and press the "Glass Atlas" link under the answer. `/ask` opens with that conversation. This asks no model.
+
+**To go back:** either site can return to its earlier deployment alone. Without its part, links open the plain address.
+
 ## Afterwards
 
 - Glass Atlas reads the content file once a day. After a change to the portfolio's text, its answers can be a day behind. Restarting Glass Atlas makes it read the file again.

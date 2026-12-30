@@ -373,6 +373,18 @@ describe("a conversation from Glass Atlas", () => {
     expect(conversation.readToken()).toBe(NEW);
   });
 
+  it("has a line for a command that came without words", async () => {
+    give([
+      { role: "user", content: "close everything", at: ago(1) },
+      { role: "assistant", content: "", at: ago(1), action: { type: "close", all: true }, links: [] },
+      { role: "assistant", content: "", at: ago(1) },
+    ]);
+    expect(await api.exchangeHandoff("code")).toEqual([
+      { role: "visitor", text: "close everything", at: NOW - MINUTE },
+      { role: "note", text: "Asked here earlier", at: NOW - MINUTE },
+    ]);
+  });
+
   it("keeps no message for more than 24 hours", async () => {
     const user = (content: string, at?: unknown) => ({ role: "user", content, at });
     give([
@@ -417,5 +429,34 @@ describe("a conversation from Glass Atlas", () => {
     expect(await api.exchangeHandoff("code")).toEqual([]);
     expect(conversation.readToken()).toBe(TOKEN);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a code for Glass Atlas", () => {
+  const asksForCode = () => fetchMock.mock.calls.some(([url]) => url === "https://atlas.test/api/guide/return");
+  const makeCode = () => api.makeReturnCode(new AbortController().signal);
+
+  it("waits until the last answer is saved, so that it comes along", async () => {
+    let save = () => {};
+    const saved = new Promise<void>((resolve) => (save = resolve));
+    fetchMock.mockResolvedValueOnce(answerWith(text("Rust."), DONE, () => saved));
+    fetchMock.mockResolvedValueOnce(Response.json({ code: "abc" }));
+    const events = api.askGuide(REQUEST, new AbortController().signal);
+    while ((await events.next()).value?.type !== "end");
+    const rest = events.next();
+    const code = makeCode();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asksForCode()).toBe(false);
+    save();
+    await rest;
+    expect(await code).toBe("abc");
+  });
+
+  it("doesn't wait for an answer that is still arriving", async () => {
+    fetchMock.mockResolvedValueOnce(answerWith(text("Rust"), () => new Promise(() => {})));
+    fetchMock.mockResolvedValueOnce(Response.json({ code: "abc" }));
+    const events = api.askGuide(REQUEST, new AbortController().signal);
+    await events.next();
+    expect(await makeCode()).toBe("abc");
   });
 });

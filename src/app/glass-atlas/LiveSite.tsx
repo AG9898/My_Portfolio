@@ -1,12 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppIcon from "@/app/components/AppIcon";
+import { answerFrame } from "@/app/components/Guide/guideReturn";
 import { GLASS_ATLAS_LINKS } from "./glassAtlasData";
 
 /** The real site in a frame. It allows framing only from this portfolio's domains. */
 export default function LiveSite() {
   const [loaded, setLoaded] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  // A question asked in there opens in a new tab, with the guide's conversation.
+  useEffect(() => answerFrame(() => frame.current?.contentWindow), []);
 
   return (
     <div className="relative min-h-0 flex-1 bg-paper">
@@ -25,6 +30,7 @@ export default function LiveSite() {
         </p>
       </div>
       <iframe
+        ref={frame}
         title="Glass Atlas"
         src={GLASS_ATLAS_LINKS.site.href}
         onLoad={() => setLoaded(true)}

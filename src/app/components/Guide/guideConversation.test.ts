@@ -4,6 +4,7 @@ import { settleAction, type GuideSurroundings } from "./guideActions";
 import {
   ARRIVAL_NOTES,
   continueConversation,
+  EARLIER_COMMAND,
   readConversation,
   saveConversation,
   type GuideMessage,
@@ -67,6 +68,61 @@ describe("a conversation from Glass Atlas", () => {
   it("keeps the same question when it was asked at another time", () => {
     const here = visitor(1, "What is BFR?", NOW - HOUR);
     expect(continueConversation([here], [visitor(2, "What is BFR?", NOW)])).toHaveLength(2);
+  });
+});
+
+describe("a conversation that was on Glass Atlas and comes back", () => {
+  const SECOND = 1000;
+  const continued: GuideMessage = { id: 20, role: "note", text: ARRIVAL_NOTES.continued, at: NOW };
+  /** Asked in this tab, which has its own time and shows more than Glass Atlas knows. */
+  const own: GuideMessage[] = [
+    { id: 1, at: NOW, role: "visitor", text: "What is Cloo?" },
+    { id: 2, at: NOW + SECOND, role: "action", text: "Opened Cloo", action: { type: "open", app: "cloo" } },
+    { id: 3, at: NOW + SECOND, role: "guide", text: "A terminal." },
+    { id: 4, at: NOW + 9 * SECOND, role: "visitor", text: "close everything" },
+    { id: 5, at: NOW + 9 * SECOND, role: "note", text: "Closed 4 windows" },
+    { id: 6, at: NOW + 20 * SECOND, role: "visitor", text: "A question with a written answer" },
+    { id: 7, at: NOW + 20 * SECOND, role: "guide", text: "The written answer." },
+  ];
+  const carried: GuideMessage[] = [
+    continued,
+    { id: 21, at: NOW - SECOND, role: "visitor", text: "What is Cloo?" },
+    { id: 22, at: NOW - SECOND, role: "guide", text: "A terminal.\n" },
+    { id: 23, at: NOW + 5 * SECOND, role: "visitor", text: "Asked on Glass Atlas" },
+    { id: 24, at: NOW + 5 * SECOND, role: "guide", text: "Answered there." },
+    { id: 25, at: NOW + 8 * SECOND, role: "visitor", text: "close everything" },
+    { id: 26, at: NOW + 8 * SECOND, role: "note", text: EARLIER_COMMAND },
+  ];
+
+  it("shows each question once, in its place, as the tab had it", () => {
+    const messages = continueConversation(own, carried);
+    expect(messages.map((m) => m.role !== "failure" && m.text)).toEqual([
+      "A question with a written answer",
+      "The written answer.",
+      ARRIVAL_NOTES.continued,
+      "What is Cloo?",
+      "Opened Cloo",
+      "A terminal.",
+      "Asked on Glass Atlas",
+      "Answered there.",
+      "close everything",
+      "Closed 4 windows",
+    ]);
+    // The time and the last id are those that came along.
+    expect(messages.slice(3, 6).every(({ at }) => at === NOW - SECOND)).toBe(true);
+    expect(messages[messages.length - 1].id).toBe(26);
+    expect(new Set(messages.map(({ id }) => id)).size).toBe(messages.length);
+  });
+
+  it("keeps what only looks the same", () => {
+    const later = own.slice(0, 3).map((message) => ({ ...message, at: message.at + HOUR }));
+    expect(continueConversation(later, carried)).toHaveLength(later.length + carried.length);
+    const [asked, , answer] = own;
+    const another = [asked, { ...answer, text: "Another answer." } as GuideMessage];
+    expect(continueConversation(another, carried)).toHaveLength(another.length + carried.length);
+    // Asked twice here, and only one of them was saved.
+    const twice = [asked, answer, { ...asked, id: 8 }, { ...answer, id: 9 }] as GuideMessage[];
+    expect(continueConversation(twice, carried.slice(0, 3))).toHaveLength(2 + 3);
   });
 });
 

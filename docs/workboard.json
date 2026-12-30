@@ -1,7 +1,7 @@
 {
   "$schema": "./workboard.schema.json",
   "schema_version": "1.0.0",
-  "last_updated": "2026-12-24",
+  "last_updated": "2026-12-30",
   "tasks": [
     {
       "id": "V1_001",
@@ -2483,6 +2483,45 @@
         "src/app/components/Guide/guideContentCheck.ts",
         "src/app/components/WindowManager/windowReducer.ts",
         "src/app/components/WindowManager/WindowRenderer.tsx"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
+      ]
+    },
+    {
+      "id": "V3_007",
+      "title": "Bring the guide's conversation along to Glass Atlas",
+      "description": "Pressing a link to Glass Atlas in the guide opens it in a new tab with the conversation there. The approved behaviour and its limits are part A of _work/guide/carry-back.md in the Glass Atlas worktrees, and the requests are in docs/GUIDE_API.md there. Glass Atlas is released first (its task CHAT-13A).",
+      "status": "done",
+      "priority": "high",
+      "group_id": "V3_GUIDE",
+      "depends_on": [
+        "V3_006"
+      ],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "The general link opens /ask with the conversation. A link to a note opens the note, and the chat there has the conversation.",
+        "The tab opens during the press, so no pop-up blocker stops it. It can't reach this tab, and has no copy of the guide's token or conversation.",
+        "Without a code within two seconds, with an older or unavailable Glass Atlas, without a conversation, on a phone, with a modifier key or without scripts, the plain address opens.",
+        "Going back and forth in one tab shows every message once.",
+        "The Glass Atlas window gives its frame a code when it asks. Both sides check the exact origin and the window, and nothing is sent to every origin.",
+        "The way from Glass Atlas works as before."
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/TESTING.md",
+        "docs/guide-release.md"
+      ],
+      "files": [
+        "src/app/components/Guide/guideReturn.ts",
+        "src/app/components/Guide/guideApi.ts",
+        "src/app/components/Guide/guideConversation.ts",
+        "src/app/components/Guide/GuideReply.tsx",
+        "src/app/components/Guide/GuideText.tsx",
+        "src/app/glass-atlas/LiveSite.tsx"
       ],
       "commands": [
         "npm run test",

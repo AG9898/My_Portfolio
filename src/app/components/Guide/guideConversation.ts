@@ -22,6 +22,7 @@ type MessageContent =
   | { role: "failure"; failure: GuideFailure };
 
 export type GuideMessage = MessageContent & { id: number; at: number };
+type GuideReply = Extract<GuideMessage, { role: "guide" }>;
 
 /** Omit would merge the kinds into one. */
 type WithoutId<M> = M extends unknown ? Omit<M, "id"> : never;
@@ -92,26 +93,55 @@ export const ARRIVAL_NOTES = {
   failed: "Your conversation on Glass Atlas couldn't be opened here",
 } as const;
 
+/** In place of what a command did, when that isn't known here. */
+export const EARLIER_COMMAND = "Asked here earlier";
+
+/** How far this computer's clock and Glass Atlas's may be apart. */
+const CLOCK_DIFFERENCE_MS = 5 * 60 * 1000;
+
 /**
  * Adds a conversation from Glass Atlas under this tab's own. Someone who went
- * back there and came here again brings along what this tab already shows, so
- * that is only kept in its new place, with one line above it.
+ * there and came here again brings along what this tab already shows. That moves
+ * to its new place, as it was here, so each question shows once.
  */
 export function continueConversation(
   current: readonly GuideMessage[],
   carried: readonly GuideMessage[]
 ): GuideMessage[] {
-  const describe = (message: GuideMessage) =>
-    JSON.stringify([message.role, message.role === "failure" ? null : message.text, message.at]);
-  const repeated = new Set(carried.map(describe));
   const notes: string[] = Object.values(ARRIVAL_NOTES);
-  return [
-    ...current.filter(
-      (message) =>
-        !repeated.has(describe(message)) && !(message.role === "note" && notes.includes(message.text))
-    ),
-    ...carried,
-  ];
+  const own = splitAtQuestions(
+    current.filter((message) => !(message.role === "note" && notes.includes(message.text)))
+  );
+  const continued = splitAtQuestions(carried).map((exchange) => {
+    const index = own.findIndex((candidate) => isSameExchange(candidate, exchange));
+    if (index === -1) return exchange;
+    const [known] = own.splice(index, 1);
+    // The time from Glass Atlas, so it expires with the rest, and the last id,
+    // which says where the conversation ended on arrival.
+    const { at, id } = exchange[exchange.length - 1];
+    return known.map((message, i) => ({ ...message, at, ...(i === known.length - 1 && { id }) }));
+  });
+  return [...own, ...continued].flat();
+}
+
+/** Each question with everything up to the next one. */
+function splitAtQuestions(messages: readonly GuideMessage[]): GuideMessage[][] {
+  const exchanges: GuideMessage[][] = [];
+  for (const message of messages) {
+    if (message.role === "visitor" || exchanges.length === 0) exchanges.push([message]);
+    else exchanges[exchanges.length - 1].push(message);
+  }
+  return exchanges;
+}
+
+/** The tab has its own time for what was asked in it, so the answer has to agree. */
+function isSameExchange(own: GuideMessage[], carried: GuideMessage[]): boolean {
+  const [asked, question] = [own[0], carried[0]];
+  if (asked.role !== "visitor" || question.role !== "visitor" || asked.text !== question.text) return false;
+  if (asked.at === question.at) return true;
+  if (Math.abs(asked.at - question.at) > CLOCK_DIFFERENCE_MS || carried.length === 1) return false;
+  const answer = carried.find((message): message is GuideReply => message.role === "guide");
+  return !answer || own.some((message) => message.role === "guide" && message.text.trim() === answer.text.trim());
 }
 
 function parseMessage(value: unknown): SavedMessage | null {

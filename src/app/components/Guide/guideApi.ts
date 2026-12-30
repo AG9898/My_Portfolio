@@ -11,7 +11,13 @@ import {
   type GuideAction,
   type GuidePlace,
 } from "./guideActions";
-import { KEPT_MS, readToken, saveToken, type SavedMessage } from "./guideConversation";
+import {
+  EARLIER_COMMAND,
+  KEPT_MS,
+  readToken,
+  saveToken,
+  type SavedMessage,
+} from "./guideConversation";
 import { getConnectionFailure, getLimitFailure, type GuideFailure } from "./guideFailures";
 import { parseGuideLinks, type GuideLinkButton } from "./guideLinks";
 
@@ -61,6 +67,8 @@ const comesAlone = (action: GuideAction) =>
  * follow-up can't arrive before the answer it is about.
  */
 let lastAnswer: Promise<void> = Promise.resolve();
+/** The request whose answer is still arriving. */
+let arriving: AbortController | null = null;
 
 /**
  * Asks a question. Gives what arrives, then `end` or `failed`, and never throws.
@@ -76,6 +84,10 @@ export async function* askGuide(
   lastAnswer = new Promise((resolve) => (settle = resolve));
 
   const connection = new AbortController();
+  arriving = connection;
+  const isComplete = () => {
+    if (arriving === connection) arriving = null;
+  };
   const disconnect = () => connection.abort();
   signal.addEventListener("abort", disconnect, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -126,6 +138,7 @@ export async function* askGuide(
         case "end":
         case "error":
           isOver = true;
+          isComplete();
           allow(SAVING_MS);
           if (event.type === "end" && command && !hasText) yield { type: "action", action: command };
           if (event.type === "end" && (hasText || hasAction)) yield { type: "end" };
@@ -141,6 +154,7 @@ export async function* askGuide(
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", disconnect);
+    isComplete();
     settle();
   }
 }
@@ -182,19 +196,39 @@ export async function exchangeHandoff(code: string): Promise<SavedMessage[]> {
   }
 }
 
+/**
+ * A code that takes the conversation to Glass Atlas, or null. An answer that is
+ * being saved comes along. One that is still arriving doesn't.
+ */
+export async function makeReturnCode(signal: AbortSignal): Promise<string | null> {
+  if (!arriving) await lastAnswer;
+  if (signal.aborted) return null;
+  try {
+    const response = await call(`${ENDPOINT}/return`, "POST", signal);
+    if (!response.ok) return null;
+    const { code } = Object(await response.json()) as { code?: unknown };
+    return typeof code === "string" && code ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 /** One message from the exchange, as the lines it is in the pane. */
 function readHandedOver(value: unknown, now: number): SavedMessage[] {
   const message = Object(value) as Record<string, unknown>;
   const { role, content } = message;
-  if (typeof content !== "string" || !content.trim()) return [];
+  if (typeof content !== "string") return [];
   // When it was sent, so that this copy expires with the original.
   const sent = typeof message.at === "string" ? Date.parse(message.at) : NaN;
   const at = sent <= now ? sent : now;
   if (now - at >= KEPT_MS) return [];
+  const action = role === "assistant" ? parseGuideAction(message.action) : null;
+  // It came from this site and went back and forth. Only the tab it was asked in
+  // knows what it did to the windows.
+  if (!content.trim()) return action && isCommand(action) ? [{ role: "note", text: EARLIER_COMMAND, at }] : [];
   if (role === "user") return [{ role: "visitor", text: content, at }];
   if (role !== "assistant") return [];
 
-  const action = parseGuideAction(message.action);
   const links = parseGuideLinks(message.links);
   return [
     ...(action && action.type !== "tour" && !isCommand(action)

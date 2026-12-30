@@ -78,11 +78,12 @@ Run manually when the desktop shell startup overlay changes:
 | `src/app/components/Guide/guideCommands.test.ts` | What each command does and says with windows open, minimized, maximized and none, and on the page |
 | `src/app/components/Guide/guidePlacement.test.ts` | Tidying one to all windows at five screen sizes: on screen, clear of the pane, every title bar in reach |
 | `src/app/components/WindowManager/windowReducer.test.ts` | Focus after closing or minimizing several, and bringing them back |
-| `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, commands that come with words or without an end, stopping, the token with and without storage, the order of requests, and exchanging a code |
+| `src/app/components/Guide/guideApi.test.ts` | Against a stand-in for the API: events split at any byte, unknown and broken events, every way an answer ends, commands that come with words or without an end, stopping, the token with and without storage, the order of requests, exchanging a code and getting one |
 | `src/app/components/Guide/guideHandoff.test.ts` | The inline script that takes the code out of the address, that it is given out once, and the referrer rule in `next.config.js` |
+| `src/app/components/Guide/guideReturn.test.ts` | A press on a link to Glass Atlas: what happens during the press, the address with and without a code, the two seconds, and when the browser follows the plain link. Which messages from the window of Glass Atlas get an answer |
 | `src/app/components/Guide/GuideText.test.tsx` | Markdown in replies, HTML shown as text, which addresses may be linked, and that a sample cut after any character shows the beginning of the finished one |
 | `src/app/components/Guide/guidePacing.test.ts` | With time passed by hand: even steps of whole words, the longest delay for uneven lumps, the end of an answer, reduced motion, a hidden tab and stopping |
-| `src/app/components/Guide/guideConversation.test.ts` | Saving and restoring, expiry, finding written answers, `settleAction`, and the words for the daily limit |
+| `src/app/components/Guide/guideConversation.test.ts` | Saving and restoring, expiry, a conversation that comes from Glass Atlas, also for the second time, finding written answers, `settleAction`, and the words for the daily limit |
 | `src/app/components/Guide/guideContent.test.tsx` | `/guide-content.json`: every registry entry is in it, its text is on the page it names, links are on a page, answers and tours use real places and figures, nothing private gets through, and its size |
 
 The content test renders each window page to HTML at each section and looks for every statement in the file. Text a visitor reaches by using a control isn't in that HTML, so it is listed in `BEHIND_CONTROLS`, taken from the same data. Add to that list only for such text.
@@ -126,6 +127,9 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] On arrival focus is on the pane and only the line about the conversation is announced. After an earlier key press or click, focus stays where it was. Wait two seconds before running a script in the page: Playwright's own count as a click.
 - [ ] A used code, and no connection, open an ordinary guide with one line about it.
 - [ ] No request except the first page's and the exchange's body has the code, in its address or its `Referer`.
+- [ ] A link to Glass Atlas in a reply opens `/ask` there with the conversation, and one to a note opens the note. Pressed twice, nothing is there twice. Keep the browser's pop-up blocker on: Playwright turns it off in Chromium unless you leave out `--disable-popup-blocking`.
+- [ ] With no answer to `/api/guide/return`, on a phone and with Ctrl held down, the plain address opens.
+- [ ] A question asked in the Glass Atlas window opens in a new tab with the conversation, and is asked once. This needs both sites under their real names over HTTPS, because each checks the other's exact origin.
 - [ ] With the API blocked, the rest of the desktop works and the pane explains itself.
 - [ ] On the page and on a phone, commands for windows say there are none, and light and dark works.
 - [ ] On the page and on a phone, actions scroll to the right section and ring the right spot, and the input does not trigger zoom.
