@@ -2,6 +2,7 @@
 // The window in front opens out into the page, or the page folds down into the
 // window that matches it. The wallpaper is shared by both views, so it never
 // moves. Both views have already swapped when this runs; it only draws the change.
+// The same goes for the entrance, which stays until playEntrance is done.
 
 import type { View } from "./viewState";
 
@@ -67,4 +68,91 @@ export function playSwitch(to: View, windowRect: DOMRect | null, surface?: strin
   );
   fade.onfinish = () => sheet.remove();
   fade.oncancel = () => sheet.remove();
+}
+
+// ─── From the entrance ────────────────────────────────────────────────────────
+
+const SETTLE = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** With reduced motion there is only a fade. */
+export const STILL_MS = 120;
+
+export const prefersStillness = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Until its delay is over, a part stays as its movement begins. */
+function move(selector: string, frames: PropertyIndexedKeyframes, options: KeyframeAnimationOptions) {
+  return document
+    .querySelector(selector)
+    ?.animate(frames, { easing: "ease-out", fill: "backwards", ...options });
+}
+
+/** Stays as it ends, because what left is about to be taken away. */
+function leave(element: Element | null, frames: PropertyIndexedKeyframes, duration: number) {
+  return element?.animate(frames, { duration, easing: "ease-out", fill: "forwards" });
+}
+
+/** Signing in: the wallpaper clears, and the desktop's parts take their places. */
+function openDesktop(entrance: HTMLElement) {
+  leave(entrance.querySelector("main"), { opacity: [1, 0], scale: ["1", "1.03"] }, 240);
+  const layer = (name: string) => `[data-desktop-layer="${name}"] > *`;
+  move(layer("menubar"), { translate: ["0 -100%", "0 0"] }, { duration: 340, delay: 160, easing: SETTLE });
+  move(layer("dock"), { translate: ["0 130px", "0 0"] }, { duration: 440, delay: 160, easing: SETTLE });
+  move(layer("shortcuts"), { opacity: [0, 1] }, { duration: 240, delay: 290 });
+  move(
+    "[data-app-window] > .window-shell",
+    { opacity: [0, 1], scale: ["0.94", "1"] },
+    { duration: 380, delay: 270, easing: SETTLE }
+  );
+  return leave(entrance.querySelector("[data-entrance-veil]"), { opacity: [1, 0] }, FOLD_MS);
+}
+
+/** Opening a document: it grows out of its icon until it is the screen. */
+async function openPage(entrance: HTMLElement, icon: DOMRect) {
+  const page = document.querySelector<HTMLElement>("[data-page-view]");
+  const sheet = entrance.querySelector<HTMLElement>("[data-entrance-sheet]");
+  if (!page || !sheet) return;
+
+  const width = page.offsetWidth;
+  const height = window.innerHeight;
+  const scale = Math.max(icon.width / width, icon.height / height);
+  const side = (width - icon.width / scale) / 2;
+  const below = height - icon.height / scale;
+  const radius = (icon.width * 0.26) / scale;
+
+  leave(entrance.querySelector("main"), { opacity: [1, 0] }, 240);
+  // The page, and the wallpaper that comes along behind it.
+  const [grown] = [sheet, page].map((element) => {
+    // Everything past the first screen is cut off.
+    const rest = element.offsetHeight - height;
+    element.animate({ opacity: [0, 1] }, { duration: 130, easing: "ease-out" });
+    return element.animate(
+      {
+        transformOrigin: ["0 0", "0 0"],
+        transform: [
+          `translate(${icon.left - side * scale}px, ${icon.top}px) scale(${scale})`,
+          "translate(0px, 0px) scale(1)",
+        ],
+        clipPath: [
+          `inset(0px ${side}px ${rest + below}px ${side}px round ${radius}px)`,
+          `inset(0px 0px ${rest}px 0px round 0px)`,
+        ],
+      },
+      { duration: FOLD_MS, easing: EASING }
+    );
+  });
+  await grown.finished;
+  // The wallpaper has drifted a little since, so go over to the real one softly.
+  return leave(entrance, { opacity: [1, 0] }, STILL_MS);
+}
+
+/** Resolves when nothing of the entrance is left to see. */
+export async function playEntrance(to: View, entrance: HTMLElement, icon: DOMRect) {
+  if (prefersStillness()) {
+    const root = to === "page" ? "[data-page-view]" : "[data-desktop-shell]";
+    move(root, { opacity: [0, 1] }, { duration: STILL_MS });
+    await leave(entrance, { opacity: [1, 0] }, STILL_MS)?.finished;
+    return;
+  }
+  move("[data-guide-root] > button", { opacity: [0, 1] }, { duration: 220, delay: 420 });
+  await (to === "page" ? await openPage(entrance, icon) : openDesktop(entrance))?.finished;
 }

@@ -1,16 +1,16 @@
 "use client";
 
 // ─── SiteShell ────────────────────────────────────────────────────────────────
-// Everything both views share, and whichever view is showing. The server sends
-// both, so the page can be read without scripts; after hydration only one stays
-// mounted. The wallpaper and the guide sit outside the views and outlive a
-// switch.
+// Everything both views share, and whichever view is showing, or the entrance
+// before either. The server sends all of it, so the page can be read without
+// scripts; after hydration only one stays mounted. The wallpaper and the guide
+// sit outside the views and outlive a switch.
 
+import { useState } from "react";
 import { DesktopProvider } from "../Desktop/DesktopProvider";
 import DesktopMenuLayer from "../Desktop/DesktopMenuLayer";
 import DesktopShortcuts from "../Desktop/DesktopShortcuts";
 import DesktopSurface from "../Desktop/DesktopSurface";
-import StartupSequence from "../Desktop/StartupSequence";
 import Wallpaper from "../Desktop/Wallpaper";
 import { WallpaperProvider } from "../Desktop/WallpaperProvider";
 import Dock from "../Dock/Dock";
@@ -20,10 +20,11 @@ import MenuBar from "../MenuBar/MenuBar";
 import PageView from "../Page/PageView";
 import { WindowManagerProvider } from "../WindowManager/WindowManagerProvider";
 import { WindowRenderer } from "../WindowManager/WindowRenderer";
+import Entrance from "./Entrance";
 import { SiteNavigatorProvider } from "./SiteNavigator";
-import { useView } from "./viewState";
+import { useView, type View } from "./viewState";
 
-function Desktop() {
+function Desktop({ isEntering }: { isEntering: boolean }) {
   return (
     <DesktopProvider>
       <div data-desktop-shell="true">
@@ -48,7 +49,7 @@ function Desktop() {
             data-desktop-layer="windows"
             className="pointer-events-none absolute inset-0 z-20"
           >
-            <WindowRenderer />
+            <WindowRenderer isEntering={isEntering} />
           </div>
 
           {/* Dock — pinned to bottom, z-40 */}
@@ -57,10 +58,7 @@ function Desktop() {
           </div>
         </div>
 
-        {/* These two cover the guide, which sits above the desktop root. */}
-        <div data-desktop-layer="boot">
-          <StartupSequence />
-        </div>
+        {/* Covers the guide, which sits above the desktop root. */}
         <DesktopMenuLayer />
       </div>
     </DesktopProvider>
@@ -69,12 +67,18 @@ function Desktop() {
 
 function Views() {
   const view = useView();
+  /** The view the entrance is making way for. */
+  const [opening, setOpening] = useState<View | null>(null);
 
+  // While hydrating all of it is there, as in the server's markup.
   return (
     <>
-      {view !== "desktop" && <PageView />}
-      {view !== "page" && <Desktop />}
-      <GuidePane />
+      {(view === null || view === "entrance" || opening) && (
+        <Entrance opening={opening} setOpening={setOpening} />
+      )}
+      {(view === null || view === "page") && <PageView />}
+      {(view === null || view === "desktop") && <Desktop isEntering={opening === "desktop"} />}
+      {view !== "entrance" && <GuidePane />}
     </>
   );
 }

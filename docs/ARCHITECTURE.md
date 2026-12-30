@@ -38,16 +38,9 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 
 ### Desktop Shell
 
-- Owns startup sequence, desktop icon column, menu bar, and dock.
+- Owns the desktop icon column, menu bar, and dock.
+- There is no boot or loading screen: it is on screen from the first paint, and the window for the address opens once React is ready.
 - Does not own per-window content state beyond shell-level navigation affordances.
-
-#### StartupSequence (`src/app/components/Desktop/StartupSequence.tsx`)
-
-- Renders above the mounted desktop shell as the boot overlay for `md` and larger viewports.
-- Plays once per browser tab/session using a startup-specific `sessionStorage` flag, falling back to replay when storage is unavailable. It doesn't play for someone arriving with a code from Glass Atlas.
-- Phases: `checking` → `boot` (black panel with the portfolio logo and progress bar) → `fading-out` → `done` (unmount). There is no sign-in or lock screen; the boot panel fades straight into the desktop with no click or keypress required.
-- The overlay wrapper sets no background of its own and is `pointer-events-none`, so the boot panel's fade reveals the desktop underneath and never intercepts input. No startup audio is used.
-- Respects `prefers-reduced-motion` by shortening timing and using fade-only transitions.
 
 #### MenuBar (`src/app/components/MenuBar/MenuBar.tsx`)
 
@@ -63,7 +56,7 @@ This is a frontend-only Next.js 14 App Router portfolio. The root layout owns a 
 
 - Renders the active full-viewport desktop wallpaper behind the shell chrome.
 - Routes the selected wallpaper type to focused renderer components such as `FlowField`, `TahoeDawn`, `SpookySmoke`, and `GradientDots`.
-- Keeps `.wallpaper-fallback` underneath animated/canvas renderers so SSR, no-JS, startup, and unsupported-renderer states never show a blank desktop.
+- Keeps `.wallpaper-fallback` underneath animated/canvas renderers so SSR, no-JS, and unsupported-renderer states never show a blank desktop.
 - Canvas and WebGL renderers own their own RAF loops, resize listeners, DPR caps, first-frame readiness state, and cleanup.
 - `spooky-smoke` is a WebGL2 shader wallpaper adapted from the 21st.dev Spooky Smoke Animation source. It uses a smoke color uniform controlled by `WallpaperProvider` and falls back gracefully if WebGL2 is unavailable.
 - `gradient-dots` is exposed as Cyber Grid in the UI and renders a Three.js fragment shader adapted from the provided grid reference. It keeps transient background, grid-line, and pulse/glow colors, and uses a toned-down cursor warp so interaction feels smooth without bending the whole desktop.
@@ -267,21 +260,36 @@ Every address can show the desktop or the page. Rationale: RESOLVED-09.
 
 | File | Responsibility |
 |---|---|
-| `View/viewScript.ts` | Two inline scripts: one sets `html[data-view]` before the first paint, one starts `/bfr` at BFR on the page |
-| `View/viewState.ts` | Reads and changes the view. `useView()` is null on the server and while hydrating, when both views are in the markup |
+| `View/viewScript.ts` | Two inline scripts: one sets `html[data-view]` before the first paint, from the address, the width and what is remembered; one starts `/bfr` at BFR on the page |
+| `View/Entrance.tsx` | What a first visitor is asked, see "The Entrance" |
+| `View/viewState.ts` | Reads, changes and remembers the view. `useView()` is null on the server and while hydrating, when both views are in the markup |
 | `View/SiteNavigator.tsx` | `switchView`, `openWindow`, Back and Forward, crossing the `md` width, and `useWindowSection`, through which windows report and accept a section |
-| `View/viewTransition.ts` | The window opens out into the page, or the page folds into the window. Skipped with reduced motion |
+| `View/viewTransition.ts` | The window opens out into the page, or the page folds into the window. Skipped with reduced motion. Also how each view opens from the entrance |
 | `Page/pagePlaces.ts` | Where each registry section lives on the page. A section missing here is a type error |
 | `Page/pageScroll.ts` | Scrolls to a place, opening folds, and says which place is being read. While a sheet's top is on screen, that is the sheet and not a part of it |
 | `Page/PageView.tsx`, `Page/Opening.tsx`, `Page/sections/` | The page. One file per section, each arranging its own sheet |
 | `Page/Sheet.tsx` | The bounded sheet and what goes in it: account, facts, the interactive piece, folds |
 | `Page/pageParts.tsx` | The page's margins, buttons and links |
 
-- **Which view shows.** The page below `md`, at `/page`, at any address with a `#`, or when it was the last explicit choice (`localStorage`, `portfolio-view`). Otherwise the desktop.
+- **Which view shows.** The page below `md`, at `/page`, at any address with a `#`, or when it is remembered. At `/` with nothing remembered, the entrance. Otherwise the desktop.
 - **Addresses.** The page lives at `/page#<place>`; the hash follows the reader. `/bfr` and the rest still open windows on the desktop and scroll the page.
 - **Without scripts** `data-view` is missing and CSS shows the page. Controls that need scripts carry `data-needs-scripts` and are hidden.
 - **Previews.** `siteMetadata.ts` builds titles and descriptions from the project data; each project has a small `layout.tsx` for its own. All addresses share one canonical URL, because they serve the same document.
 - **One server document, two views.** Both are rendered on the server and the unused one is dropped after hydration, so avoid ids in shared demos: they would appear twice.
+
+#### The Entrance
+
+On a computer, a first visit to `/` asks where to start: Desktop, Page, or Blog, which is Glass Atlas. Rationale: RESOLVED-13.
+
+- **When.** Only at `/`, from `md` up, with nothing remembered. Never at another address, with a `#`, on a phone, without scripts, or with a code from Glass Atlas, which `HANDOFF_SCRIPT` has already put in `window.guideHandoff`.
+- **A third value of `data-view`.** `VIEW_SCRIPT` sets `entrance` before the first paint, and CSS hides both views and the assistant's button. After hydration neither view is mounted, so there is nothing behind it to reach or to run. `useView()` can return `"entrance"`, and `getView()` never does.
+- **What is remembered.** `localStorage`, `portfolio-view`, as `desktop 1767100000000`: the choice and its time. It counts for 30 days. The switch in either bar, and Back across a switch, write it again. The blog writes nothing.
+  - `VIEW_SCRIPT` is the only reader. A value without a time is from before the entrance, was chosen with the switch, and gets today's date. Anything else is ignored.
+  - With storage blocked, the choice goes in the tab's `window.name`, which a reload keeps.
+- **Choosing.** `enter()` in `SiteNavigator` mounts the view while the entrance is still there, inert, under `data-opening`. `playEntrance` draws the change, and then the entrance goes. The page takes the place of `/` in the history, so Back leaves the site as it would from the desktop.
+- **Early presses.** The choice shows before React has loaded, so `VIEW_SCRIPT` keeps a press in `window.earlyChoice` until then.
+- **The blog** is an ordinary link in the same tab. A press also clears the screen to the blog's background. `pageshow` undoes that, because Back can restore the page from memory as it was left, and so does a timer if the blog doesn't come.
+- **Narrowed below `md`**, it becomes the page, and nothing is remembered.
 
 ### The Guide
 
@@ -358,7 +366,7 @@ runAction() ──► windowReducer (open / resize) ──► section request �
 - **Following.** The conversation glides to its end as it grows. Any scroll up stops that, and coming back to the end resumes it. Asking something goes to the end.
 - **Links.** Only addresses in `guideLinks.ts` or on `https://glassatlas.dev` become links, in the buttons and in the text. Anything else keeps its words. They open in a new tab, and an email address opens the mail app. One to Glass Atlas brings the conversation along, see "To Glass Atlas".
 - **Conversation.** What the pane shows is kept in the tab's session storage with the token, so it survives a reload without a request. A message is dropped after 24 hours, as on Glass Atlas. Starting over deletes it there first, and if that fails nothing is cleared and the pane says so. With storage blocked, everything works until the page is left. A tour's Back and Next don't survive a reload.
-- **Handoff.** `/<route>#handoff=<code>` opens that route with the pane open and the visitor's conversation from Glass Atlas in it. There is no boot sequence and no model request. `/<route>?handoff=<code>` works the same, but see below.
+- **Handoff.** `/<route>#handoff=<code>` opens that route with the pane open and the visitor's conversation from Glass Atlas in it. There is no entrance and no model request. `/<route>?handoff=<code>` works the same, but see below.
   - The tab's earlier guide messages stay above, then "Continued from Glass Atlas", then the conversation. The next question belongs to that one (RESOLVED-12). Questions wait while the code is exchanged, 10 seconds at most.
   - A message keeps the time it was sent on Glass Atlas, so this copy expires with the original.
   - Someone who goes back, asks more and comes again brings the earlier messages along too. `continueConversation()` moves the tab's own copy of those to their new place, so each shows once and keeps what only this tab knows, such as "Closed 4 windows".
@@ -477,7 +485,7 @@ What each section says is set in `SECTION_LINES` in `guideContent.ts`. A section
 
 | Dependency | Purpose | Required |
 |---|---|---|
-| `framer-motion` | Window, dock, boot, and page animations | Yes |
+| `framer-motion` | Window, dock, and page animations | Yes |
 | `@radix-ui/react-dropdown-menu` | Accessible macOS-style menu dropdowns | Yes |
 | `lucide-react` | Icon system | Yes |
 | `react-rnd` | Window drag and resize | Yes |

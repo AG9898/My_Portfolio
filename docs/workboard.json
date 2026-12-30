@@ -2529,6 +2529,52 @@
         "npx tsc --noEmit",
         "npm run build"
       ]
+    },
+    {
+      "id": "V3_008",
+      "title": "Ask a first-time visitor where to start: the desktop, the page or the blog",
+      "description": "On a computer, the site's own address first shows a short choice in place of the boot screen: Desktop, Page or Blog, as three equal icons in one row. The approved behaviour is part B of _work/guide/carry-back.md in the Glass Atlas worktrees, and the approved look is the mock-up in _work/guide/ENTRY there.",
+      "status": "done",
+      "priority": "high",
+      "group_id": "V3_VIEWS",
+      "depends_on": [
+        "V3_007"
+      ],
+      "blocked_by": [],
+      "acceptance_criteria": [
+        "It shows on / at 768px and wider when no choice is remembered. Not at any other address, with a #, on a phone, without scripts, or for someone arriving with a code from Glass Atlas.",
+        "Desktop or Page is remembered for 30 days, also when chosen with the switch. The blog is never remembered. Old values without a date count as a choice.",
+        "Storage that is blocked or holds something else never breaks the site, and a choice then holds for the tab.",
+        "A reload after choosing doesn't show it again. Back from the blog shows it at rest, also when the browser restores the page from memory.",
+        "There is no boot screen any more, and no flash of a view, of the wrong theme or of the entrance before the first paint.",
+        "Nothing behind it can be reached by keyboard or a screen reader, and the assistant's button isn't there.",
+        "Each opening takes less than a second, and with reduced motion it is a short fade. Focus lands in the window or on the page's introduction.",
+        "The blog is an ordinary link to https://glassatlas.dev in the same tab.",
+        "The icons for the two views don't appear among the apps."
+      ],
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/DECISIONS.md",
+        "docs/PRD.md",
+        "docs/TESTING.md",
+        "docs/styling.md",
+        "docs/macos-redesign.md"
+      ],
+      "files": [
+        "src/app/components/View/Entrance.tsx",
+        "src/app/components/View/viewScript.ts",
+        "src/app/components/View/viewState.ts",
+        "src/app/components/View/viewTransition.ts",
+        "src/app/components/View/SiteNavigator.tsx",
+        "src/app/components/View/SiteShell.tsx",
+        "src/app/components/AppIcon.tsx"
+      ],
+      "commands": [
+        "npm run test",
+        "npm run lint",
+        "npx tsc --noEmit",
+        "npm run build"
+      ]
     }
   ]
 }

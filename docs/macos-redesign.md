@@ -286,7 +286,7 @@ macOS desktop UX does not translate to mobile. Two options:
 - **Option A**: Show a styled "This experience is designed for desktop" message on small screens with a link to a simplified mobile view
 - **Option B**: Detect viewport and render a conventional responsive layout instead
 
-Current implementation uses Option B: below the `md` breakpoint the page view renders the same content as one scrolling portfolio. Larger screens start on the desktop and can switch. See RESOLVED-09 in [`DECISIONS.md`](DECISIONS.md).
+Current implementation uses Option B: below the `md` breakpoint the page view renders the same content as one scrolling portfolio. Larger screens are asked once, and can switch. See RESOLVED-09 and RESOLVED-13 in [`DECISIONS.md`](DECISIONS.md).
 
 ---
 
@@ -294,31 +294,11 @@ Current implementation uses Option B: below the `md` breakpoint the page view re
 
 All existing page content is scrapped. Fresh content is being written for each app window during implementation. Home now uses a TextEdit-style document with a decorative rich text toolbar, note sidebar, and first-pass portfolio introduction. About now uses a Notes-style sidebar and document pane with first-pass profile and working-principle copy. Projects now uses a Finder-style browser with a sidebar, grid/list toolbar controls, search field, and real project entries with stack and repo/path metadata. Contact now uses a static Mail-style compose sheet with outbound contact links. CV now uses a Preview-style PDF viewer that embeds `/public/cv.pdf` and exposes open-in-tab and download actions. The only asset carried forward is `/public/cv.pdf`.
 
-## Boot / Launch Sequence
+## The Entrance
 
-On the first desktop page load in each browser tab/session, before the desktop is shown, a macOS-style startup sequence plays:
+The first visit to `/` on a computer shows something like the Mac's login screen: the wallpaper under a veil, the portfolio's mark and name, and three choices with app icons, Desktop, Page and Blog. It took the place of a boot screen in December 2026, and there is no loading screen of any kind. See RESOLVED-13 in [`DECISIONS.md`](DECISIONS.md), and "The entrance" in [`styling.md`](styling.md) for how it looks and moves.
 
-1. **Black full-screen overlay** mounts immediately (z-index above everything)
-2. **Portfolio logo** centered as the portfolio-safe boot mark
-3. **Progress bar** below center fills linearly over `2400ms`
-4. Overlay fades out to reveal the desktop with wallpaper, dock, menu bar, shortcuts, and any route-synced windows already mounted underneath
-
-There is no sign-in or lock screen. The boot panel is the entire sequence and it never waits on a
-click or keypress: a recruiter reaches real content in under three seconds with no interaction.
-
-**Sound note**: The original Apple startup chime is Apple IP. Options:
-- Use a royalty-free recreation (available on freesound.org)
-- Commission/record a custom chime
-- Make the sound opt-in (click anywhere to start + play chime) — this also solves browser autoplay restrictions
-- Current implementation uses no audio. Any future audio path must require a user gesture.
-
-**Timing**: Boot progress fills linearly over `2400ms`, holds for `180ms`, then the overlay fades out over `400ms` — roughly `3s` to a fully interactive desktop. Progress bar dimensions: `176×4px`, track `rgba(255,255,255,0.15)`, fill `rgba(255,255,255,0.85)`.
-
-**Replay policy**: `sessionStorage` records completion under a startup-only key so the sequence plays once per browser tab/session. If browser storage is unavailable, the sequence safely replays.
-
-**Browser autoplay policy**: The current implementation uses no audio. Any future audio path must require a user gesture.
-
-**Implementation**: `StartupSequence.tsx` component, rendered in `layout.tsx` above everything else, uses `framer-motion` to fade the boot panel out and `AnimatePresence`'s `onExitComplete` to unmount the overlay. Phases are `checking → boot → fading-out → done`. The overlay wrapper carries no background of its own and is `pointer-events-none`, so the boot panel's fade reveals the desktop underneath and never intercepts clicks. The desktop shell is mounted underneath throughout the sequence. Reduced-motion users get the same phases with a `500ms` boot and a `120ms` fade.
+There is no sound.
 
 ---
 
@@ -329,10 +309,9 @@ click or keypress: a recruiter reaches real content in under three seconds with 
 - Dock, menu bar, sidebar, window layout/sizing
 - Icon SVG designs (desktop shortcuts + dock icons)
 - Wallpaper fallback gradient and grain treatment
-- Boot screen composition
 - Traffic light group hover behavior
 
-**What the mockup covers**: Phase 1 static shell + startup sequence + home window open animation.
+**What the mockup covers**: Phase 1 static shell + home window open animation. Its boot screen is no longer used.
 
 **What is intentionally not in the mockup** (implement from docs, Phases 2–9):
 - Window dragging / resizing (`react-rnd`)

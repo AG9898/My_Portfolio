@@ -271,3 +271,28 @@ contract; keeping the old conversation current, which would make the link pointl
 messages, which would lose them without asking; and asking the visitor to choose.
 
 **Affects:** [`ARCHITECTURE.md`](ARCHITECTURE.md), [`TESTING.md`](TESTING.md), the link on Glass Atlas
+
+### RESOLVED-13 — An Entrance In Place Of The Boot Screen
+
+**Resolved:** 2026-12-30. Changes the first view in RESOLVED-09, on computers.
+
+**Decision:** The first visit to the site's own address asks where to start: the desktop, the page, or
+the blog. Three equal icons in one row, each with a line that says what it is.
+
+- A choice between the desktop and the page is remembered for 30 days, also when it is made with the
+  switch. The blog is another site, so it is never remembered.
+- Links to a project or a section, phones, and people who arrive with a conversation from Glass Atlas
+  go straight in, as before.
+- Whoever had chosen a view before this keeps it, for 30 days from their next visit. They used the
+  switch to get it, so asking again would only be in their way.
+- The boot screen is gone everywhere. A link to a project now shows it at once.
+
+**Why:** A visitor with little time didn't know that there was a page to read, and the boot screen
+made everyone wait for nothing. This takes its place, and what is waited for is the visitor's choice.
+
+**Alternatives rejected:** Pictures of the three sites instead of icons; the blog in a row of its own;
+keeping the boot screen for direct links, which would hold up someone who asked for one thing; and an
+entry in the history for the entrance, which would make Back ask again.
+
+**Affects:** [`PRD.md`](PRD.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`styling.md`](styling.md),
+[`macos-redesign.md`](macos-redesign.md), [`TESTING.md`](TESTING.md)

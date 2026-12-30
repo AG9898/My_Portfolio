@@ -30,7 +30,7 @@ There is no end-to-end test framework yet.
 
 ## What Is Covered
 
-- `npm run test` checks the window reducer where it closes, minimizes and brings back several windows, and the guide: its actions, what it reads from the API, its text and links, the pace of an arriving answer, the saved conversation, and its published content file.
+- `npm run test` checks what a visit shows first and for how long a choice is remembered, the window reducer where it closes, minimizes and brings back several windows, and the guide: its actions, what it reads from the API, its text and links, the pace of an arriving answer, the saved conversation, and its published content file.
 - `npm run lint` checks ESLint and Next.js lint rules. In a git worktree inside the main checkout it can stop on a plugin conflict between the two `.eslintrc.json` files. Use `ESLINT_USE_FLAT_CONFIG=false npx eslint --no-eslintrc -c .eslintrc.json --resolve-plugins-relative-to . --ext .ts,.tsx,.mts src` there.
 - `npm run build` checks TypeScript integration, route compilation, production bundling, and static build errors.
 
@@ -56,17 +56,20 @@ Run manually when shell chrome changes:
 
 ---
 
-## Startup Sequence Checklist
+## Entrance Checklist
 
-Run manually when the desktop shell startup overlay changes:
+Run in Chromium and WebKit against a production build when the entrance, the views or the inline scripts change. Everywhere else, open `/` with `portfolio-view` set to `desktop` in `localStorage`.
 
-- [ ] First desktop load in a browser tab shows boot progress, then the sign-in screen.
-- [ ] Sign-in screen shows clock/date, `Aden Guo`, the portfolio logo avatar, and a click-to-enter control.
-- [ ] Click or non-Tab keypress starts the signing-in animation and reveals the desktop.
-- [ ] Refreshing after completion in the same tab skips the startup sequence.
-- [ ] Direct entry to a route such as `/projects` still opens the matching window under the overlay.
-- [ ] Reduced-motion mode keeps the same phases with fade-only/shortened motion.
-- [ ] Small viewports, and links that open the page, skip the startup sequence. Switching to the desktop from there does not play it.
+- [ ] A first visit to `/` shows it from 768 to 1920px wide and at 1366×768, in one row and without scrolling, light and dark.
+- [ ] `/page`, `/bfr`, `/cv`, `/#weather`, `/#handoff=<code>`, a phone, and scripts turned off skip it.
+- [ ] Desktop and Page open in under a second, focus is in the window or on the introduction, and a reload doesn't ask again. With the stored time 31 days back, it does. The switch renews the time.
+- [ ] Blog opens in the same tab. Back shows the entrance at rest, also from the browser's memory. Playwright's Chromium turns that memory off: use Chrome with `ignoreDefaultArgs: ["--disable-back-forward-cache"]`.
+- [ ] Ctrl or middle click on Blog opens a new tab and leaves this one alone.
+- [ ] Back after choosing Page leaves the site, and Forward returns to the page.
+- [ ] Tab reaches the three choices and nothing else. Arrows, Enter and Space work.
+- [ ] With storage blocked it shows, and a choice holds through a reload.
+- [ ] With the processor slowed six times, no recorded frame shows a view before the entrance, the entrance before a view, or the other theme. A press before the scripts have loaded still counts.
+- [ ] Reduced motion: only short fades.
 
 ---
 
@@ -74,6 +77,7 @@ Run manually when the desktop shell startup overlay changes:
 
 | File | What it checks |
 |---|---|
+| `src/app/components/View/viewScript.test.ts` | Runs the inline scripts as the browser would: where the entrance shows and who skips it, 30 days, values from before there was a date, broken values, and blocked or full storage |
 | `src/app/components/Guide/guideActions.test.ts` | `parseGuideAction` for each action, unknown ids, missing fields, limits, and names such as `__proto__` |
 | `src/app/components/Guide/guideCommands.test.ts` | What each command does and says with windows open, minimized, maximized and none, and on the page |
 | `src/app/components/Guide/guidePlacement.test.ts` | Tidying one to all windows at five screen sizes: on screen, clear of the pane, every title bar in reach |
@@ -121,7 +125,7 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] An action naming an unknown app or section is ignored and the reply still shows.
 - [ ] Typing focus stays in the message box after an action, also for Cloo, which takes focus when it is opened any other way.
 - [ ] axe-core finds nothing serious in the pane: at the start, with an answer and its links, after a failure, and during a tour.
-- [ ] `/bfr#handoff=<code>` and `/bfr?handoff=<code>`, on a first visit: no boot sequence, BFR clear of the pane, the conversation under "Continued from Glass Atlas", nothing left in the address bar, and one exchange, also in `npm run dev`. Check in WebKit too.
+- [ ] `/bfr#handoff=<code>` and `/bfr?handoff=<code>`, on a first visit: no entrance, BFR clear of the pane, the conversation under "Continued from Glass Atlas", nothing left in the address bar, and one exchange, also in `npm run dev`. Check in WebKit too.
 - [ ] With an earlier guide conversation in the tab, both show, and the next question belongs to the new one.
 - [ ] Going back to Glass Atlas, asking more and coming again shows each message once.
 - [ ] On arrival focus is on the pane and only the line about the conversation is announced. After an earlier key press or click, focus stays where it was. Wait two seconds before running a script in the page: Playwright's own count as a click.
@@ -142,7 +146,7 @@ Run at 1440×900, 1280×720, 1024×768, and 390×844, in both themes:
 - [ ] At 360, 390, 768, 1024, 1440 and 1920px, light and dark: nothing scrolls sideways, and text is at least 4.5:1, including the name over the wallpaper.
 - [ ] From every window, Page lands on its section. From every section, Desktop opens its window at the matching tab. Back returns to the same line.
 - [ ] `/page#bfr-stack`, `/#weather` and a reload open the page at that place. `/bfr` opens the window on a computer and the section on a phone.
-- [ ] A chosen view is remembered. Narrowing below 768px shows the page at the same content, and widening brings the desktop back.
+- [ ] A chosen view is remembered for 30 days. Narrowing below 768px shows the page at the same content, and widening brings the desktop back.
 - [ ] With scripts off, every address shows the whole page, and no control is left that does nothing.
 - [ ] With reduced motion, switching and scrolling are instant and the cat is still.
 - [ ] Every guide request works on the desktop, the page and a phone. What it points at is not under the pane or the sheet, and the conversation survives a switch.

@@ -1,8 +1,8 @@
 // The script is a string in the page, so it is run here as the browser would.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "../../../../next.config.js";
-import { HANDOFF_SCRIPT } from "./guideHandoff";
+import { HANDOFF_SCRIPT, takeHandoffCode } from "./guideHandoff";
 
 const CODE = "0123456789abcdef0123456789abcdef";
 
@@ -19,11 +19,6 @@ function arrive(path: string, replaceState?: () => void) {
   return address.replace("https://adenguo.com", "");
 }
 
-let handoff: typeof import("./guideHandoff");
-beforeEach(async () => {
-  vi.resetModules();
-  handoff = await import("./guideHandoff");
-});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a code in the address", () => {
@@ -35,24 +30,21 @@ describe("a code in the address", () => {
     [`/bfr?handoff=${CODE}&handoff=other`, "/bfr"],
   ])("%s becomes %s, and can be taken once", (path, left) => {
     expect(arrive(path)).toBe(left);
-    expect(handoff.wasHandedOver()).toBe(true);
+    expect(takeHandoffCode()).toBe(CODE);
     expect(window).not.toHaveProperty("guideHandoff");
-    expect(handoff.takeHandoffCode()).toBe(CODE);
-    expect(handoff.takeHandoffCode()).toBeNull();
-    expect(handoff.wasHandedOver()).toBe(true);
+    expect(takeHandoffCode()).toBeNull();
   });
 
   it.each(["/bfr", "/page#bfr-stack", "/page?a=1#handoffs"])("%s is left alone", (path) => {
     const replaceState = vi.fn();
     arrive(path, replaceState);
     expect(replaceState).not.toHaveBeenCalled();
-    expect(handoff.wasHandedOver()).toBe(false);
-    expect(handoff.takeHandoffCode()).toBeNull();
+    expect(takeHandoffCode()).toBeNull();
   });
 
   it("is removed when it is empty, and is no handoff", () => {
     expect(arrive("/bfr?handoff=")).toBe("/bfr");
-    expect(handoff.wasHandedOver()).toBe(false);
+    expect(takeHandoffCode()).toBeNull();
   });
 
   it("isn't in the referrer of the page's first requests", async () => {

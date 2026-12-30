@@ -17,7 +17,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { APPS, getWindowApp, isCompanion, type AppId, type WindowId } from "../appMetadata";
-import { completeStartup } from "../Desktop/startupSession";
 import type { GuidePlace } from "../Guide/guideActions";
 import { fitInArea, getFreeArea, overlaps } from "../Guide/guidePlacement";
 import { getApp } from "../Guide/guideRegistry";
@@ -30,6 +29,7 @@ import type { WindowGeometry } from "../WindowManager/windowReducer";
 import { PAGE_PATH } from "./viewScript";
 import {
   canShowDesktop,
+  getScreen,
   getView,
   getViewForAddress,
   rememberView,
@@ -47,6 +47,8 @@ interface SectionRequest {
 interface SiteNavigatorValue {
   /** False when the desktop was asked for and the screen is too small for it. */
   switchView: (view: View, place?: GuidePlace) => boolean;
+  /** From the entrance into one of the views, at its beginning. */
+  enter: (view: View) => void;
   openWindow: (place: GuidePlace, geometry?: WindowGeometry) => void;
   /** The window in front, or the part of the page being read. */
   getCurrentPlace: () => { app: AppId | null; section: string | null };
@@ -149,10 +151,10 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const switchView = useCallback(
-    (view: View, place?: GuidePlace) => {
+    (view: View, place?: GuidePlace, { isChoice = true } = {}) => {
       if (view === "desktop" && !canShowDesktop()) return false;
       steppedAside.current = false;
-      rememberView(view);
+      if (isChoice) rememberView(view);
       if (view === getView()) return true;
 
       if (view === "page") {
@@ -166,7 +168,6 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
       const target = place ?? getReadingPlace();
       left.current = { url: window.location.href, scrollY: window.scrollY };
       const surface = getReadingSurface(target.app);
-      completeStartup();
       window.history.pushState(null, "", getApp(target.app).route);
       flushSync(() => {
         // First, so the guide's pane is measured where the desktop puts it.
@@ -179,12 +180,23 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
     [getCurrentPlace, openWindow, showPage]
   );
 
+  const enter = useCallback(
+    (view: View) => {
+      rememberView(view);
+      // The entrance isn't a step to go back to, so the page takes its place.
+      if (view === "page") window.history.replaceState(null, "", PAGE_PATH);
+      flushSync(() => {
+        setView(view);
+        if (view === "desktop") openWindow({ app: "home" });
+      });
+    },
+    [openWindow]
+  );
+
   // ── Arriving, and Back and Forward ─────────────────────────────────────────
 
   useEffect(() => {
     if (getView() !== "page") return;
-    // Someone who arrived on the page has already been let in.
-    completeStartup();
     const { pathname, search, hash } = window.location;
     if (pathname === PAGE_PATH) return;
     // An older address that opened the page: give it the page's own.
@@ -196,13 +208,14 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function handlePopState() {
       const next = getViewForAddress();
-      if (next === getView()) return;
+      const screen = getScreen();
+      if (next === screen) return;
       steppedAside.current = false;
-      if (canShowDesktop()) rememberView(next);
+      // Leaving the entrance this way chooses nothing.
+      if (canShowDesktop() && screen !== "entrance") rememberView(next);
       if (next === "desktop") {
         // The window manager opens the window for the address.
         left.current = null;
-        completeStartup();
         flushSync(() => setView("desktop"));
         return;
       }
@@ -223,7 +236,10 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       watchDesktopFit((fits) => {
-        if (!fits && getView() === "desktop") {
+        if (!fits && getScreen() === "entrance") {
+          window.history.replaceState(null, "", PAGE_PATH);
+          flushSync(() => setView("page"));
+        } else if (!fits && getView() === "desktop") {
           const { app, section } = getCurrentPlace();
           const place = { app: app ?? "home", section: section ?? undefined };
           steppedAside.current = true;
@@ -233,7 +249,7 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
           // The wider layout has already moved the text, so what was being read
           // is in the address.
           const place = document.getElementById(window.location.hash.slice(1))?.dataset.place;
-          switchView("desktop", parsePlaceAttribute(place) ?? undefined);
+          switchView("desktop", parsePlaceAttribute(place) ?? undefined, { isChoice: false });
         }
       }),
     [getCurrentPlace, showPage, switchView]
@@ -242,6 +258,7 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SiteNavigatorValue>(
     () => ({
       switchView,
+      enter,
       openWindow,
       getCurrentPlace,
       requests,
@@ -252,7 +269,7 @@ export function SiteNavigatorProvider({ children }: { children: ReactNode }) {
       },
       getLastSection: (app) => sections.current[app] ?? null,
     }),
-    [switchView, openWindow, getCurrentPlace, requests]
+    [switchView, enter, openWindow, getCurrentPlace, requests]
   );
 
   return <SiteNavigatorContext.Provider value={value}>{children}</SiteNavigatorContext.Provider>;

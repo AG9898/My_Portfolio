@@ -43,6 +43,12 @@
   --veil-clear:         0.32;
   --color-tone:         #28282B;
 
+  /* The entrance: its quieter words, the choice under the pointer, and the
+     background of Glass Atlas, which it clears to */
+  --color-entrance-soft: rgba(255, 255, 255, 0.86);
+  --color-entrance-over: rgba(255, 255, 255, 0.12);
+  --color-glass-atlas:   #121417;
+
   /* Traffic lights — fixed, no inversion in light mode */
   --traffic-red:    #FF5F57;
   --traffic-yellow: #FEBC2E;
@@ -83,6 +89,10 @@
   --veil-solid:         0.88;
   --veil-clear:         0.12;
   --color-tone:         #F2F2F5;
+
+  --color-entrance-soft: rgba(28, 28, 30, 0.88);
+  --color-entrance-over: rgba(255, 255, 255, 0.55);
+  --color-glass-atlas:   #FFFFFF;
 }
 
 /* ─── App colours ────────────────────────────────────────────────────────── */
@@ -139,7 +149,10 @@ html[data-view="desktop"] body {
 }
 
 html[data-view="desktop"] [data-page-view],
-html:not([data-view="desktop"]) [data-desktop-shell] {
+html[data-view="entrance"] [data-page-view],
+html[data-view="entrance"] [data-guide-root],
+html:not([data-view="desktop"]) [data-desktop-shell],
+html:not([data-view="entrance"]) [data-entrance]:not([data-opening]) {
   display: none;
 }
 
@@ -240,6 +253,36 @@ select {
   .page-veil {
     background: rgb(var(--color-veil) / calc(var(--veil-solid) - 0.06));
   }
+}
+
+/* ─── Entrance ───────────────────────────────────────────────────────────── */
+
+.entrance-veil {
+  background: radial-gradient(
+    75% 85% at 50% 50%,
+    rgb(var(--color-veil) / 0.54) 40%,
+    rgb(var(--color-veil) / 0.30) 100%
+  );
+}
+
+/* White over the wallpaper's dark foot goes grey, so it covers more there. */
+[data-theme="light"] .entrance-veil {
+  background: linear-gradient(
+    rgb(var(--color-veil) / 0.70),
+    rgb(var(--color-veil) / 0.76) 45%,
+    rgb(var(--color-veil) / 0.88)
+  );
+}
+
+/* The wallpaper is there first, then the choice settles onto it. */
+.entrance-arrives { animation: entrance-arrives 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes entrance-arrives {
+  from { opacity: 0; transform: scale(0.985); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entrance-arrives { animation: none; }
 }
 
 /* ─── Glass utility classes ──────────────────────────────────────────────── */

@@ -175,8 +175,6 @@ Default transient colors live in `WallpaperProvider`: flow field starts with bac
 | Dock bottom offset | `12px` from viewport bottom |
 | Traffic light button diameter | `12px` |
 | Traffic light gap | `8px` |
-| Boot logo size | `64×64px`, centered in viewport |
-| Boot progress bar | `176×4px`, positioned `64px` below center |
 
 ## The guide pane
 
@@ -241,9 +239,9 @@ The title bar and window frame belong to the desktop. Everything below them foll
 
 ### App icons
 
-- All twelve come from `AppIcon` and live in `public/app-icons/` as hand-written SVG, 3–4 KB each.
+- All fourteen come from `AppIcon` and live in `public/app-icons/` as hand-written SVG, 3–4 KB each. Twelve are apps. `desktop` and `page` are the two views and only appear on the entrance: they are not in `APPS`, so never in the Dock, on the desktop, or in anything the assistant can open.
 - They follow current macOS icons: **one simple, front-on symbol in a few layers, on a plain or softly graded tile**. Not a realistic object, and not a white glyph on a saturated gradient.
-- Mix the tiles, so the set doesn't read as a row of coloured squares. Home, Contact, and PigeonCoop are white, Cloo is near-black, Waypoint is a lighter ink, and the rest have a colour.
+- Mix the tiles, so the set doesn't read as a row of coloured squares. Home, Contact, and PigeonCoop are white, Desktop is indigo, Page is pink, Cloo is near-black, Waypoint is a lighter ink, and the rest have a colour.
 - One outline (a superellipse, exponent 5, filling the canvas), light from above, a thin lit edge, and one soft shadow under each layer (`dy` 12, blur 14, 20%). The tile has no shadow in the file; the desktop and Dock add it.
 - It must read at 50px: one large shape and few parts. To add one, start from an existing file and keep its `<defs>` for the outline, edge, and shadow.
 - Do not reproduce a real app's icon, Apple artwork, or any Brave Frontier art.
@@ -258,6 +256,31 @@ The title bar and window frame belong to the desktop. Everything below them foll
 - Cloo focus and attention treatments retain text or glyph signals in addition to color. Motion for
   focus, split, zoom, detach, and overlays must be interruptible and simplify under reduced motion.
 - Full Cloo visual and responsive requirements live in [`CLOO.md`](CLOO.md).
+
+---
+
+## The entrance
+
+The choice on a first visit. It uses the wallpaper, the app icons and the system font, and no window chrome.
+
+| Element | Spec |
+|---|---|
+| Veil | `.entrance-veil` over the wallpaper: darker in the middle, and in light mode whiter towards the foot. Words keep 4.5:1 |
+| Mark and name | Round mark, `clamp(64px, 10vh, 92px)`; name 28px semibold |
+| Choices | Three equal columns in one row, 264px at most, at every width from 768px |
+| Icon | `clamp(88px, 14vh, 128px)`, with the desktop's icon shadow. Darkens while pressed, as in the Dock |
+| Words | Label 17px semibold; one or two lines at 14px, always there. The blog also shows its address with an arrow, so it is clear before pressing that it is another site |
+| Pointer and focus | `--color-entrance-over` behind the choice; focus adds a 2px `--tint-ink` outline |
+| Clock | Top right, 13px, as in the menu bar |
+| Keyboard | Tab, arrows, Enter and Space |
+
+**Motion**, in `viewTransition.ts`, each under a second:
+
+- Arriving: the wallpaper is there first, then the choice settles onto it (420ms).
+- Desktop: the choice fades, the veil clears, the menu bar and Dock slide in, and Home fades up, as after signing in on a Mac.
+- Page: it grows out of its icon until it fills the screen (460ms).
+- Blog: the screen clears to `--color-glass-atlas` while the blog loads.
+- Reduced motion: a 120ms fade for each.
 
 ---
 
@@ -319,9 +342,6 @@ const dockMagnify = { type: 'spring', stiffness: 600, damping: 35 }
 
 // Page / content transitions
 const contentFade = { duration: 0.15, ease: 'easeOut' }
-
-// Boot overlay fade
-const bootFade = { duration: 0.4, ease: 'easeOut' }
 ```
 
 Window open/restore/minimize animations resolve the matching icon with

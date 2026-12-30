@@ -483,7 +483,8 @@ const WINDOW_TITLES: Record<WindowId, string> = {
   cloo: "Cloo — Aden Guo",
 };
 
-export function WindowRenderer() {
+/** `isEntering`: the entrance brings the first window in, so it doesn't open by itself. */
+export function WindowRenderer({ isEntering }: { isEntering: boolean }) {
   const { state, dispatch, exitModes } = useWindowManager();
   const reduceMotion = useReducedMotion() ?? false;
 
@@ -568,7 +569,7 @@ export function WindowRenderer() {
     .map((win) => win.id);
 
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={!isEntering}>
       {state.openWindows.filter((win) => !win.minimized || isCompanion(win.id)).map((win) => {
         const zIndex = state.zIndexMap[win.id] ?? 0;
         const isFocused = state.focusedId === win.id;

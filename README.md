@@ -1,9 +1,9 @@
 # Aden Guo — Portfolio
 
-A macOS desktop in the browser. The portfolio boots, signs in, and drops you onto a
-desktop with a menu bar, a dock, desktop shortcuts, and draggable, resizable app
-windows — each window is a Next.js route (Home, Projects, About, Contact, CV, and
-per-project showcases) managed by a reducer-backed window manager.
+A macOS desktop in the browser: a menu bar, a dock, desktop shortcuts, and draggable,
+resizable app windows — each window is a Next.js route (Home, Projects, About, Contact,
+CV, and per-project showcases) managed by a reducer-backed window manager. The same
+content is also one page to read, and a first visit asks which.
 
 ![The portfolio desktop with the Home window open](docs/media/desktop-hero.png)
 

@@ -64,7 +64,7 @@ Normative guide for code in this portfolio. Read before writing new UI architect
 
 ### App Router client boundary
 
-- Shell components that use state, effects, event handlers, or framer-motion must include `"use client"` at the top of the file. This applies to: `MenuBar`, `Dock`, `DockIcon`, `Window`, `TrafficLights`, `DesktopIcon`, `StartupSequence`, and any component using `useWindowManager`.
+- Shell components that use state, effects, event handlers, or framer-motion must include `"use client"` at the top of the file. This applies to: `MenuBar`, `Dock`, `DockIcon`, `Window`, `TrafficLights`, `DesktopIcon`, and any component using `useWindowManager`.
 - Prefer pushing `"use client"` to leaf components so parent layouts remain server components where possible.
 - Never add `"use client"` to layout.tsx itself — mount client shell components as children instead.
 
@@ -76,7 +76,7 @@ Normative guide for code in this portfolio. Read before writing new UI architect
 - **Snap geometry** — `snapLeft`/`snapRight` actions accept `desktopWidth`, `desktopHeight`, and `desktopTop` (pixels from viewport top to the desktop area, i.e. the menu bar height). The snap geometry is set as `{ x: 0|half, y: desktopTop, width: half|remainder, height: desktopHeight }` so snapped windows align with the safe desktop area (below menu bar, above dock). `restoreGeometry` is saved only when the window is currently in the unsnapped state (`snapped === "none"`).
 - **Maximize geometry** — `maximize` saves the current geometry to `restoreGeometry`, then renders the window as a `position:fixed` overlay covering the desktop area (top: 28px to bottom: 80px) via `WindowRenderer` — no geometry values are stored in reducer state for the maximized position.
 - **Green traffic light behavior** — left-click maximizes an unmaximized, unsnapped window; left-click on a maximized or snapped window restores it. Right-click opens a context menu with Snap Left, Snap Right, Maximize, and Restore options. The menu hangs over the app, so the title bar has `z-index: 1` and the content area is isolated: no layer inside an app can cover it.
-- Animations use `framer-motion`. Use `AnimatePresence` for any component that needs an exit animation (window close, boot screen fade-out, inner window page transitions) — CSS transitions cannot animate unmounting.
+- Animations use `framer-motion`. Use `AnimatePresence` for any component that needs an exit animation (window close, inner window page transitions) — CSS transitions cannot animate unmounting.
 - Inner window page transitions use a short opacity/y motion and must skip animation when `prefers-reduced-motion` is active.
 - Menu bar dropdowns use `@radix-ui/react-dropdown-menu`.
 - **`lucide-react` is for UI chrome glyphs only** (status bar icons, toolbar buttons, decorative controls). App icons always come from `AppIcon`. Never substitute a lucide icon for one, or reference `public/app-icons/` directly.
