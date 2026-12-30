@@ -34,7 +34,7 @@ human-editable; everything on the CV derives from it. Sections consumed:
 
 | Key | Renders as | Notes |
 |---|---|---|
-| `basics` | Header — name, contact line, profile links | `location`, `phone`, `email`, `profiles[]`. Optional `summary` → "Professional Summary". |
+| `basics` | Header — name, title line, contact line, profile links | `label` is the title line under the name. `location`, `phone`, `email`, `profiles[]`. Optional `summary` → "Professional Summary", left out on purpose since June 2026: use `label` instead. |
 | `skills[]` | Technical Skills | `{ name, keywords[] }` → `Name: kw, kw, …`. |
 | `work[]` | Professional Experience | `{ name, position, location?, startDate, endDate?, summary?, highlights[]? }`. `highlights` preferred; falls back to `summary`. |
 | `education[]` | Education | `{ institution, location?, studyType, area, startDate?, endDate?, courses[]? }`. `courses` → "Relevant Skills". |
