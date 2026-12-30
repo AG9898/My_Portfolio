@@ -32,6 +32,11 @@ export default function ResumeRenderer() {
         <h1 className="text-[15.5px] font-bold uppercase leading-none tracking-normal text-black print:text-[17.5px]">
           {basics.name}
         </h1>
+        {basics.label ? (
+          <p className="mt-1 text-[11px] font-bold leading-tight text-black print:text-[12px]">
+            {basics.label}
+          </p>
+        ) : null}
         <div className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[10px] leading-tight text-black print:text-[10.5px]">
           {location ? <span>{location}</span> : null}
           {basics.phone ? (

@@ -167,7 +167,7 @@ function renderResumeHtml() {
         color: #171717;
         font-family: Arial, Helvetica, sans-serif;
         font-size: 10.2pt;
-        line-height: 1.35;
+        line-height: 1.3;
       }
 
       main {
@@ -186,16 +186,23 @@ function renderResumeHtml() {
         text-transform: uppercase;
       }
 
+      .label {
+        margin-top: 5px;
+        font-size: 11pt;
+        font-weight: bold;
+        line-height: 1.2;
+      }
+
       .contact {
-        margin-top: 7px;
-        font-size: 9.5pt;
+        margin-top: 5px;
+        font-size: 9pt;
       }
 
       h2 {
         display: flex;
         align-items: center;
         gap: 8px;
-        margin: 21px 0 10px;
+        margin: 17px 0 8px;
         break-after: avoid;
         font-size: 10.5pt;
         letter-spacing: 0.06em;
@@ -221,12 +228,12 @@ function renderResumeHtml() {
       }
 
       li {
-        margin: 0 0 3.5px;
+        margin: 0 0 2px;
       }
 
       .entry {
         break-inside: avoid;
-        margin-bottom: 12px;
+        margin-bottom: 9px;
       }
 
       .entry:last-child {
@@ -253,6 +260,7 @@ function renderResumeHtml() {
     <main data-cv-print-ready="true">
       <header>
         <h1>${escapeHtml(basics.name)}</h1>
+        ${basics.label ? `<p class="label">${escapeHtml(basics.label)}</p>` : ""}
         <div class="contact">${contact}</div>
       </header>
 
