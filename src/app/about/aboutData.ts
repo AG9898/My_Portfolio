@@ -68,6 +68,10 @@ export const ABOUT_PARTS: readonly AboutPart[] = [
         seenIn: { app: "bfr", text: "Launched in about a month, and changed many times since" },
       },
       {
+        title: "Checking what agents write",
+        text: "I use agents for a lot of my code, so checking it is part of the job. Before something goes out I go through my own QA steps, and agents check it as well. I started doing that after shipping an app I had to fix two hours later.",
+      },
+      {
         title: "Documentation",
         text: "I write documentation along with the code. When a constraint or a decision comes up I record it, so whoever does the next task doesn't have to work it out again.",
       },

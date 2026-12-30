@@ -35,6 +35,7 @@
       "summary": "Software and AI-focused technologist building internal APIs, production agents, and automation tooling on Azure alongside enterprise geospatial delivery.",
       "highlights": [
         "Built role-specific AI assistants on Microsoft Foundry, connected to internal APIs and tools and used daily by 100 colleagues across 5 roles; some tasks went from about an hour to about 5 minutes.",
+        "Co-develop an internal AI platform with the company's owner, as a team of two. My main focus is the chat: its tools, dashboards it assembles on request, and ArcGIS maps you can ask about (SvelteKit, TypeScript).",
         "Built and deployed 3 internal APIs on Azure (Functions, App Service, API Management) serving hundreds of requests daily across 5 teams, shipped through Azure DevOps CI/CD.",
         "Cut selected full-day manual processes to 1–2 hours by helping build an AI workflow app with LangChain, LangGraph, and n8n.",
         "Cut QC time from 2 days to 1 hour on a six-map enterprise GIS workstream (up to 1M records) by automating Python and FME pipelines with AI-assisted methods now standard on the team."
@@ -118,7 +119,8 @@
       "url": "https://rebornbf.com",
       "highlights": [
         "Built solo in a month as a free fan project: 10,800 player accounts in its first 10 days, and nearly 24,000 players and 340+ guilds since.",
-        "43M+ battles run, including automatic ones, with server replays before rewards are granted; cut server calls 88% mid-launch and moved to Cloudflare Workers to lower costs (Next.js, Supabase)."
+        "43M+ battles run, including automatic ones, with server replays before rewards are granted.",
+        "After a four-hour database outage on launch day, cut server calls 88% that week and later moved to Cloudflare Workers to lower costs. Releases wait for type checks, tests and database migrations (Next.js, Supabase)."
       ],
       "keywords": [
         "Next.js",
@@ -168,8 +170,7 @@
       "name": "Cloo and PigeonCoop: Open-Source Tools for AI Coding Agents",
       "url": "https://github.com/AG9898",
       "highlights": [
-        "Cloo (pre-alpha): a Rust terminal app for running several coding agents side by side; sessions outlive the window.",
-        "PigeonCoop (prototype): a Rust recorder with an MCP server that keeps an ordered history of agent work."
+        "Rust tools: Cloo (pre-alpha) runs several coding agents side by side, and PigeonCoop (prototype) records what they did."
       ],
       "keywords": [
         "Rust",

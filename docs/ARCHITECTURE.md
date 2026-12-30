@@ -459,7 +459,7 @@ What each section says is set in `SECTION_LINES` in `guideContent.ts`. A section
   (a personal job-application assistant), consumes the resume to score jobs and draft applications.
 - `npm run sync:resume` pushes three artifacts to Waunder's ingest endpoint
   (`POST $WAUNDER_BASE_URL/api/profile/resume`): the canonical `src/data/resume.json` (JSON Resume),
-  `public/CV_AG.md` (text), and `public/cv.pdf` (the file Waunder's worker uploads to ATS forms).
+  a Markdown copy written from that JSON (text), and `public/cv.pdf` (the file Waunder's worker uploads to ATS forms).
   Waunder maps the JSON deterministically — it does **not** parse the PDF.
 - Auth: Waunder is single-user. The script opens a session by POSTing `WAUNDER_APP_SECRET` to
   `/api/session`, then reuses the returned cookie for the upload. The secret is read from the

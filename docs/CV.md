@@ -158,8 +158,8 @@ script manually.
 
 - **`public/cv.pdf`** — the canonical, in-use exported CV. This is what the
   download/open buttons serve and what `export:cv` regenerates. Keep it.
-- `public/CV_AG.pdf`, `public/CV_AG.md` — legacy/unused source material, not
-  wired into the app. Do not treat as current.
+- The old `CV_AG.pdf` and `CV_AG.md` were removed in December 2026: everything in
+  `public/` is served publicly, so an out-of-date CV must not stay there.
 
 ---
 

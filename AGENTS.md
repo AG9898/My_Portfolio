@@ -214,7 +214,7 @@ The parser-safe PDF export surface is `/cv/print`, implemented as a route handle
 
 ### 2026-06-06 — CV Subsystem Doc + Drift Reconciled
 
-The legacy `/cv?print=1` in-window mode and its dead `body.cv-print-mode` print CSS were removed; `/cv/print` is the sole export surface. Date/URL formatting (`formatDate`, `formatDateRange`, `displayUrl`) is now shared via `src/app/components/CV/resumeFormat.ts`, imported by both `ResumeRenderer.tsx` and `cv/print/route.ts`. The `/cv/print` layout is the canonical section order — `Summary → Experience → Education → Projects → Skills` (reordered 2026-09-21 on recruiter feedback) — and `ResumeRenderer` plus the window's `SECTION_NAV` mirror it; section order is not enforced by the shared helpers, so reorder all three together. `docs/CV.md` is the canonical reference for the CV subsystem. `public/cv.pdf` is the in-use export; `public/CV_AG.*` are legacy/unused.
+The legacy `/cv?print=1` in-window mode and its dead `body.cv-print-mode` print CSS were removed; `/cv/print` is the sole export surface. Date/URL formatting (`formatDate`, `formatDateRange`, `displayUrl`) is now shared via `src/app/components/CV/resumeFormat.ts`, imported by both `ResumeRenderer.tsx` and `cv/print/route.ts`. The `/cv/print` layout is the canonical section order — `Summary → Experience → Education → Projects → Skills` (reordered 2026-09-21 on recruiter feedback) — and `ResumeRenderer` plus the window's `SECTION_NAV` mirror it; section order is not enforced by the shared helpers, so reorder all three together. `docs/CV.md` is the canonical reference for the CV subsystem. `public/cv.pdf` is the only CV file in `public/`, and everything there is served publicly, so don't keep an old CV in it.
 
 ### 2026-05-25 — buddy Added as Desktop Shortcut
 
@@ -229,7 +229,7 @@ PigeonCoop (`/pigeoncoop`) is a Rust/Tauri local-first desktop app for designing
 `scripts/sync-resume.js` (`npm run sync:resume`, or `publish:resume` = `export:cv` + `sync:resume`)
 pushes the resume to **Waunder**, a separate personal job-application assistant (`/projects/Waunder`)
 that uses the resume to score jobs and draft applications. This portfolio stays the single source of
-truth: the script POSTs `src/data/resume.json` (JSON Resume), `public/CV_AG.md`, and `public/cv.pdf` to
+truth: the script POSTs `src/data/resume.json` (JSON Resume), a Markdown copy it writes from that JSON, and `public/cv.pdf` to
 `POST $WAUNDER_BASE_URL/api/profile/resume`. Waunder maps the JSON deterministically into its own
 Profile/ResumeDocument and does NOT parse the PDF, so keep `resume.json` canonical and rerun
 `export:cv` before syncing so the pushed PDF matches. Auth is a shared secret: the script opens a

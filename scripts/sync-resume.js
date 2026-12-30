@@ -3,11 +3,11 @@
  *
  * Waunder treats this portfolio's JSON Resume (src/data/resume.json) as the
  * single source of truth for the resume. Rather than have Waunder parse a PDF,
- * this script pushes the three export artifacts and Waunder maps them
+ * this script pushes the resume in three forms and Waunder maps them
  * deterministically into its Profile + primary ResumeDocument:
  *
  *   src/data/resume.json -> structured Profile fields + parsed_structure
- *   public/CV_AG.md      -> raw_text (LLM grounding)        [optional]
+ *   the same JSON, written out as Markdown -> raw_text (LLM grounding)
  *   public/cv.pdf        -> the file a worker uploads to an ATS form [optional]
  *
  * Run order (push-on-export): regenerate the PDF first, then sync:
@@ -35,7 +35,6 @@ const APP_SECRET = process.env.WAUNDER_APP_SECRET;
 
 const RESUME_JSON_PATH = path.resolve(process.cwd(), "src/data/resume.json");
 const RESUME_PDF_PATH = path.resolve(process.cwd(), "public/cv.pdf");
-const RESUME_MD_PATH = path.resolve(process.cwd(), "public/CV_AG.md");
 
 async function syncResume() {
   if (!BASE_URL || !APP_SECRET) {
@@ -45,7 +44,7 @@ async function syncResume() {
   }
 
   const resumeJson = await fs.readFile(RESUME_JSON_PATH, "utf8");
-  JSON.parse(resumeJson); // fail fast on malformed source JSON
+  const resume = JSON.parse(resumeJson); // fail fast on malformed source JSON
 
   // 1) Open a Waunder session with the shared secret.
   const loginResponse = await fetch(new URL("/api/session", BASE_URL), {
@@ -67,10 +66,7 @@ async function syncResume() {
   const form = new FormData();
   form.set("resume", resumeJson);
 
-  const markdown = await readOptionalText(RESUME_MD_PATH);
-  if (markdown !== null) {
-    form.set("resume_markdown", markdown);
-  }
+  form.set("resume_markdown", resumeToMarkdown(resume));
 
   const pdf = await readOptionalBytes(RESUME_PDF_PATH);
   if (pdf !== null) {
@@ -95,13 +91,26 @@ async function syncResume() {
   );
 }
 
-async function readOptionalText(filePath) {
-  try {
-    return await fs.readFile(filePath, "utf8");
-  } catch (error) {
-    if (error.code === "ENOENT") return null;
-    throw error;
-  }
+/** The resume as plain Markdown, in the CV's own section order. */
+function resumeToMarkdown({ basics, work, education, projects, skills }) {
+  const dates = ({ startDate, endDate }) => `${startDate} to ${endDate ?? "present"}`;
+  const bullets = ({ highlights, summary, description }) =>
+    (highlights ?? [summary ?? description]).filter(Boolean).map((text) => `- ${text}`);
+
+  return [
+    `# ${basics.name}`,
+    basics.label,
+    "## Professional Experience",
+    ...work.flatMap((job) => [`### ${job.position}, ${job.name} (${dates(job)})`, ...bullets(job)]),
+    "## Education",
+    ...education.map((entry) => `- ${entry.studyType}, ${entry.area}, ${entry.institution} (${dates(entry)})`),
+    "## Projects",
+    ...projects.flatMap((project) => [`### ${project.name}`, ...bullets(project)]),
+    "## Technical Skills",
+    ...skills.map((skill) => `- ${skill.name}: ${skill.keywords.join(", ")}`),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 async function readOptionalBytes(filePath) {
